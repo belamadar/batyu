@@ -47,6 +47,16 @@ jobs:
         with:
           python-version: "3.13"
 
+      # Fewer downloads from Maven Central / pub.dev (which rate-limit) on later runs.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.pub-cache
+          key: android-${{ matrix.target }}-${{ hashFiles('uv.lock') }}
+          restore-keys: android-${{ matrix.target }}-
+
       - name: Install dependencies
         run: uv sync --locked
 
