@@ -24,3 +24,12 @@ module = "main.py"
 [tool.flet.android]
 split_per_abi = true
 target_arch = ["arm64-v8a", "armeabi-v7a", "x86_64"]
+# Compress native libraries so each sideloaded APK stays under ~30 MB (IzzyOnDroid).
+# The Play AAB is built with --no-android-legacy-packaging.
+legacy_packaging = true
+
+# Batyu never uses the network. On Android, Flet talks to Python over an
+# in-process bridge or a Unix socket, so these should not be needed.
+[tool.flet.android.permission]
+"android.permission.INTERNET" = false
+"android.permission.ACCESS_NETWORK_STATE" = false

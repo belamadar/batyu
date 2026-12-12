@@ -6,12 +6,24 @@ on:
   pull_request:
   workflow_dispatch:
 
+env:
+  FLET_CLI_LOG_FORMAT: github
+
 jobs:
-  apk:
+  build:
+    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    env:
-      FLET_CLI_LOG_FORMAT: github
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Sideload/IzzyOnDroid: one APK per ABI, compressed native libs (pyproject).
+          - target: apk
+            args: ""
+          # Google Play: modern (uncompressed, page-aligned) native libs.
+          - target: aab
+            args: "--no-android-legacy-packaging"
     steps:
       - uses: actions/checkout@v4
 
@@ -20,16 +32,17 @@ jobs:
           python-version: "3.13"
 
       - name: Install dependencies
-        run: uv sync
+        run: uv sync --locked
 
-      - name: Build APKs (split per ABI)
-        run: uv run flet build apk --yes --verbose
+      # Unsigned (debug key) until release signing is set up in milestone 5.
+      - name: Build
+        run: uv run flet build ${{ matrix.target }} --yes --verbose ${{ matrix.args }}
 
-      - name: APK sizes
-        run: ls -l build/apk
+      - name: Sizes
+        run: ls -l build/${{ matrix.target }}
 
       - uses: actions/upload-artifact@v4
         with:
-          name: batyu-apks
-          path: build/apk/*.apk
+          name: batyu-${{ matrix.target }}
+          path: build/${{ matrix.target }}/*.${{ matrix.target }}
           if-no-files-found: error
