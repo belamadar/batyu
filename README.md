@@ -31,11 +31,17 @@ uv run flet run -r src/main.py   # phone-sized desktop window, reloads on save
 
 CI (`.github/workflows/build.yml`) tests every push and builds one APK per ABI.
 
-- A push to the default branch publishes a signed **pre-release**
-  `v<version>-dev.<run>`. Only the five newest are kept.
+Versions are CalVer: `YEAR.MONTH.PATCH`, optionally with a label, such as
+`2026.12.0-alpha`. Write the month without a leading zero (`2027.1.0`), since
+Python and Dart drop it anyway.
+
+- A push to the default branch publishes a signed **development pre-release**,
+  such as `v2026.12.0-alpha.dev.12`. Only the five newest are kept.
 - Pushing a tag `v<version>` that matches `version` in `pyproject.toml`
   publishes a **release**, and also builds the Google Play bundle (an artifact
-  of the run, not a release file). Raise `version` after each release.
+  of the run, not a release file). A version with a label (`-alpha`, `-beta`)
+  is published as a GitHub pre-release. After each release, set `version` to
+  the next one and run `uv lock`.
 - The version code is the CI run number, so every build installs as an update.
 
 To follow builds on a phone, add `https://github.com/belamadar/batyu` to

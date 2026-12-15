@@ -1,8 +1,10 @@
 name: Build Android
 
+# Versions are CalVer, YEAR.MONTH.PATCH with an optional label (2026.12.0-alpha).
 # Every push to the default branch publishes a signed development pre-release
-# (v<version>-dev.<run>), and a tag v<version> publishes a release. Obtainium can
-# follow either. Other branches and pull requests only test and build.
+# (v2026.12.0-alpha.dev.<run>), and a tag v<version> publishes a release, marked
+# as a pre-release if the version has a label. Obtainium can follow either.
+# Other branches and pull requests only test and build.
 
 on:
   push:
@@ -30,6 +32,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      dev: ${{ steps.version.outputs.dev }}
       publish: ${{ steps.version.outputs.publish }}
     steps:
       - uses: actions/checkout@v7
@@ -46,6 +49,7 @@ jobs:
         env:
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
         run: |
+          dev=false
           base=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
           publish=false
           if [[ $GITHUB_REF == refs/tags/v* ]]; then
@@ -55,9 +59,14 @@ jobs:
               exit 1
             fi
             prerelease=false
+            [[ $version == *-* ]] && prerelease=true
             publish=true
           else
-            version="$base-dev.$GITHUB_RUN_NUMBER"
+            # 2026.12.0-alpha -> 2026.12.0-alpha.dev.12; 2026.12.0 -> 2026.12.0-dev.12
+            sep=-
+            [[ $base == *-* ]] && sep=.
+            version="$base${sep}dev.$GITHUB_RUN_NUMBER"
+            dev=true
             prerelease=true
             if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ]]; then
               publish=true
@@ -67,6 +76,7 @@ jobs:
           {
             echo "version=$version"
             echo "prerelease=$prerelease"
+            echo "dev=$dev"
             echo "publish=$publish"
           } >> "$GITHUB_OUTPUT"
 
@@ -146,21 +156,24 @@ jobs:
         if: env.PUBLISH == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          DEV: ${{ needs.test.outputs.dev }}
           PRERELEASE: ${{ needs.test.outputs.prerelease }}
         run: |
           tag="v$VERSION"
-          if [[ $PRERELEASE == true ]]; then
+          if [[ $DEV == true ]]; then
             subject=$(git log -1 --format=%s)
             gh release create "$tag" build/apk/*.apk --target "$GITHUB_SHA" --prerelease \
               --title "Batyu $VERSION" \
               --notes "Development build of $GITHUB_SHA: $subject"
             # Keep only the five newest development builds.
             gh release list --limit 200 --json tagName,isPrerelease,createdAt \
-              --jq '[.[] | select(.isPrerelease and (.tagName | contains("-dev.")))]
+              --jq '[.[] | select(.isPrerelease and (.tagName | test("[-.]dev[.][0-9]+$")))]
                     | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
               while read -r old; do gh release delete "$old" --cleanup-tag --yes; done
           else
-            gh release create "$tag" build/apk/*.apk --verify-tag \
+            flags=()
+            [[ $PRERELEASE == true ]] && flags+=(--prerelease)
+            gh release create "$tag" build/apk/*.apk --verify-tag "${flags[@]}" \
               --title "Batyu $VERSION" --generate-notes
           fi
 
