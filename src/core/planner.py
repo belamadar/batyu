@@ -19,15 +19,9 @@ def create_trip(
     choices: TripChoices,
     laundry_days: int | None = None,
 ) -> Trip:
-    """Save a new trip with its suggested items. Items packed the last time they
-    were on a trip start as `to_pack`."""
+    """Save a new trip with its suggested items."""
     facts = TripFacts(trip_days(start_date, end_date), laundry_days or None, choices)
-    items = suggest(
-        catalogue,
-        facts,
-        custom_items=storage.custom_items(),
-        packed_last_time=storage.packed_last_time(),
-    )
+    items = suggest(catalogue, facts, custom_items=storage.custom_items())
     return storage.create_trip(name, start_date, end_date, laundry_days, choices, items)
 
 

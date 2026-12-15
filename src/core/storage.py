@@ -18,7 +18,6 @@ from core.models import (
     TripItem,
     TripSummary,
 )
-from core.rules import learning_key
 
 DB_NAME = "batyu.sqlite3"
 BACKUP_FORMAT = "batyu-backup"
@@ -368,22 +367,6 @@ class Storage:
             (trip_id,),
         ).fetchall()
         return [_item(r) for r in rows]
-
-    # -- learning ---------------------------------------------------------
-
-    def packed_last_time(self) -> frozenset[str]:
-        """Learning keys of items that were packed the last time they were on a trip."""
-        rows = self._db.execute(
-            """
-            SELECT i.catalogue_id, i.name, i.state
-            FROM trip_item i JOIN trip t ON t.id = i.trip_id
-            ORDER BY t.created_at, t.id, i.id
-            """
-        ).fetchall()
-        last: dict[str, str] = {}
-        for r in rows:
-            last[learning_key(r["catalogue_id"], r["name"])] = r["state"]
-        return frozenset(k for k, state in last.items() if state == State.PACKED)
 
     # -- custom items -----------------------------------------------------
 

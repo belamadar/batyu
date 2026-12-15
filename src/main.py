@@ -48,6 +48,9 @@ def _core_check() -> str:
 def main(page: ft.Page):
     page.title = "Batyu"
     page.theme_mode = ft.ThemeMode.SYSTEM
+    if not page.web and page.platform and page.platform.is_desktop():
+        # Phone-sized window when developing with `flet run` on a computer.
+        page.window.width, page.window.height = 412, 870
     at_main = _since_process_start_ms()
     flet_import_ms = (time.perf_counter() - _T0) * 1000
     page.add(

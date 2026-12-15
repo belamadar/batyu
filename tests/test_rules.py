@@ -7,7 +7,6 @@ from core.models import CustomItem, State, TripChoices, custom_topic, trip_days
 from core.rules import (
     TripFacts,
     item_quantity,
-    learning_key,
     matches_clothing_sets,
     matches_weather,
     pick_source,
@@ -152,7 +151,7 @@ def test_catalogue_order_is_kept():
     assert [i.position for i in result] == [0, 1]
 
 
-# -- custom items and learning ----------------------------------------------
+# -- custom items ----------------------------------------------
 
 def test_custom_items_follow_their_topic():
     cat = make_catalogue()
@@ -170,21 +169,10 @@ def test_custom_items_with_same_name_are_one_row():
     assert len(suggest(cat, facts(), custom_items=items)) == 1
 
 
-def test_items_packed_last_time_start_as_to_pack():
-    cat = make_catalogue(
-        CatalogueItem("socks", "clothing", ("essentials",)),
-        CatalogueItem("hat", "clothing", ("essentials",)),
-    )
-    packed = frozenset({learning_key("socks", None), learning_key(None, "Mug")})
-    result = suggest(
-        cat, facts(), custom_items=[CustomItem(1, "Mug", "misc", "essentials")],
-        packed_last_time=packed,
-    )
-    assert {(i.catalogue_id or i.name): i.state for i in result} == {
-        "socks": State.TO_PACK,
-        "hat": State.SUGGESTED,
-        "Mug": State.TO_PACK,
-    }
+def test_new_items_start_as_suggested():
+    cat = make_catalogue(CatalogueItem("socks", "clothing", ("essentials",)))
+    result = suggest(cat, facts(), custom_items=[CustomItem(1, "Mug", "misc", "essentials")])
+    assert {i.state for i in result} == {State.SUGGESTED}
 
 
 # -- the real catalogue -----------------------------------------------------

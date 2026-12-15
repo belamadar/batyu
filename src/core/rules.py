@@ -61,33 +61,25 @@ def pick_source(
     return None
 
 
-def _initial_state(key: str, packed_last_time: frozenset[str]) -> State:
-    return State.TO_PACK if key in packed_last_time else State.SUGGESTED
-
-
-def learning_key(catalogue_id: str | None, name: str | None) -> str:
-    """Key used to remember whether an item was packed on the previous trip."""
-    return f"catalogue:{catalogue_id}" if catalogue_id else f"name:{(name or '').strip().casefold()}"
+def name_key(name: str) -> str:
+    """Custom items with the same name, ignoring case and spaces, are one item."""
+    return name.strip().casefold()
 
 
 def suggest(
     catalogue: Catalogue,
     facts: TripFacts,
     custom_items: Iterable[CustomItem] = (),
-    packed_last_time: frozenset[str] = frozenset(),
 ) -> list[NewItem]:
     """Items for a new trip, one row per item, in catalogue order then custom items.
-
-    `packed_last_time` holds the learning keys of items that were packed the last
-    time they appeared on a trip; those start as `to_pack` instead of `suggested`.
-    """
+    Every item starts as `suggested`."""
     choices = facts.choices
     selected = choices.sources
     order = catalogue.source_order + tuple(s for s in selected if s not in catalogue.source_order)
 
     result: list[NewItem] = []
     for position, item in enumerate(catalogue.items):
-        new = _suggest_catalogue_item(item, position, facts, selected, order, packed_last_time)
+        new = _suggest_catalogue_item(item, position, facts, selected, order)
         if new is not None:
             result.append(new)
 
@@ -95,7 +87,7 @@ def suggest(
     for i, custom in enumerate(custom_items):
         if custom.source not in selected:
             continue
-        key = learning_key(None, custom.name)
+        key = name_key(custom.name)
         if key in seen_names:
             continue
         seen_names.add(key)
@@ -103,7 +95,7 @@ def suggest(
             NewItem(
                 tab=custom.tab,
                 source=custom.source,
-                state=_initial_state(key, packed_last_time),
+                state=State.SUGGESTED,
                 position=CUSTOM_POSITION_BASE + i,
                 name=custom.name,
                 quantity=custom.quantity,
@@ -120,7 +112,6 @@ def _suggest_catalogue_item(
     facts: TripFacts,
     selected: tuple[str, ...],
     order: tuple[str, ...],
-    packed_last_time: frozenset[str],
 ) -> NewItem | None:
     source = pick_source(item.sources, selected, order)
     if source is None:
@@ -132,7 +123,7 @@ def _suggest_catalogue_item(
     return NewItem(
         tab=item.tab,
         source=source,
-        state=_initial_state(learning_key(item.id, None), packed_last_time),
+        state=State.SUGGESTED,
         position=position,
         catalogue_id=item.id,
         quantity=item_quantity(item.quantity, facts.days, facts.laundry_days),

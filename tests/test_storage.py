@@ -100,19 +100,11 @@ def test_custom_item_is_remembered_for_its_topic(store, catalogue):
     assert any(i.name == "Travel mug" for i in store.items(later.id))
 
 
-def test_learning_uses_the_last_trip_with_the_item(store, catalogue):
+def test_packing_on_one_trip_does_not_affect_the_next(store, catalogue):
     first = new_trip(store, catalogue, "First")
     store.set_state(item(store, first, "socks").id, State.PACKED)
-    store.set_state(item(store, first, "phone").id, State.PACKED)
     second = new_trip(store, catalogue, "Second")
-    assert item(store, second, "socks").state == State.TO_PACK
-    assert item(store, second, "toothbrush").state == State.SUGGESTED
-    # Phone was offered again on the second trip but not packed: forget it.
-    store.set_state(item(store, second, "socks").id, State.PACKED)
-    store.set_state(item(store, second, "phone").id, State.SUGGESTED)
-    third = new_trip(store, catalogue, "Third")
-    assert item(store, third, "socks").state == State.TO_PACK
-    assert item(store, third, "phone").state == State.SUGGESTED
+    assert item(store, second, "socks").state == State.SUGGESTED
 
 
 def test_duplicate_trip(store, catalogue):
