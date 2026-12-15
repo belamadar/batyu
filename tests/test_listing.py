@@ -38,6 +38,19 @@ def test_tabs_and_groups_follow_the_fixed_order():
     ]
 
 
+def test_items_on_the_list_come_before_suggestions():
+    items = [
+        make_item(1, "clothing", "essentials"),
+        make_item(2, "clothing", "essentials", State.PACKED),
+        make_item(3, "clothing", "essentials"),
+        make_item(4, "clothing", "essentials", State.TO_PACK),
+        make_item(5, "clothing", "plane"),
+    ]
+    assert shape(arrange(items, make_catalogue(), show_suggestions=True)) == [
+        ("clothing", [("essentials", [2, 4, 1, 3]), ("plane", [5])]),  # ticking moves nothing
+    ]
+
+
 def test_hiding_suggestions_hides_empty_tabs():
     items = [
         make_item(1, "hygiene", "beach"),

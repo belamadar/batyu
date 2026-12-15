@@ -117,7 +117,11 @@ The 1.x API differs from most examples online. Read the installed source
     packed item unticks it.
   - The **Pack mode** switch hides suggestions.
   - Long-press takes an item off the list, with an Undo snackbar.
-  - Rows never move when tapped.
+  - In each topic group, items on the list come first and suggestions
+    after. Tapping **+** moves the item up to the end of the items on the list;
+    taking it off the list puts it back among the suggestions. Ticking never
+    moves a row. The open list is reordered in place
+    (`TripScreen._reorder`), so it keeps its scroll position.
 - **New trip form:** options are two-column tiles with large Lucide icons.
   "Dresses and skirts" (`triangle`) and "bras" (`ribbon`) have placeholder
   icons, because Lucide has no clothing icons for them. Make-up uses `brush`,

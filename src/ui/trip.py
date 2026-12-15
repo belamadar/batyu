@@ -237,21 +237,46 @@ class TripScreen:
             return
         self.app.storage.set_states(item_ids, state)
         rebuild = False
+        moved_tabs = set()
         for i in item_ids:
-            self.items[i] = replace(self.items[i], state=state)
+            old = self.items[i]
+            self.items[i] = replace(old, state=state)
             row = self.rows.get(i)
             if (row is not None) != visible(self.items[i], self.show_suggestions):
                 rebuild = True  # e.g. taken off the list, or Undo, in pack mode
             elif row:
                 row.refresh()
                 row.tile.update()
+                if (old.state == State.SUGGESTED) != (state == State.SUGGESTED):
+                    moved_tabs.add(old.tab)  # onto or off the list: it changes place
         self._show_progress()
         self.progress_text.update()
+        if not rebuild:
+            rebuild = not all(self._reorder(tab) for tab in moved_tabs)
         if rebuild:
             self._build_body()
             self.body.update()
         else:
             self._show_add_all_buttons(update=True)
+
+    def _reorder(self, tab: str) -> bool:
+        """Put a tab's rows in order again, in place, so the list keeps its
+        scroll position. False if the list must be rebuilt instead."""
+        list_view = self.tab_lists.get(tab)
+        arranged = arrange((i for i in self.items.values() if i.tab == tab),
+                           self.app.catalogue, self.show_suggestions)
+        if list_view is None or len(arranged) != 1:
+            return False
+        controls: list[ft.Control] = []
+        for group in arranged[0].groups:
+            header = self.headers.get((tab, group.source))
+            if header is None or any(i.id not in self.rows for i in group.items):
+                return False
+            controls.append(header)
+            controls += [self.rows[i.id].control for i in group.items]
+        list_view.controls = controls
+        list_view.update()
+        return True
 
     def delete_item(self, item_id: int) -> None:
         """Delete an item from the trip (after a confirmation)."""
@@ -306,6 +331,8 @@ class TripScreen:
     def _build_body(self) -> None:
         t = self.app.t
         self.rows = {}
+        self.headers: dict[tuple[str, str], ft.Control] = {}
+        self.tab_lists: dict[str, ft.ListView] = {}
         self.add_all_buttons = []
         arranged = arrange(self.items.values(), self.app.catalogue, self.show_suggestions)
         self.tab_ids = [ti.tab for ti in arranged]
@@ -358,14 +385,16 @@ class TripScreen:
                 )
                 self.add_all_buttons.append((add_all, ids))
                 header.append(add_all)
-            controls.append(
-                ft.Container(
-                    padding=ft.Padding.only(left=16, right=8, top=12),
-                    content=ft.Row(header, height=40),
-                )
+            header_control = ft.Container(
+                padding=ft.Padding.only(left=16, right=8, top=12),
+                content=ft.Row(header, height=40),
             )
+            self.headers[(tab.tab, group.source)] = header_control
+            controls.append(header_control)
             for item in group.items:
                 row = _Row(self, item)
                 self.rows[item.id] = row
                 controls.append(row.control)
-        return ft.ListView(controls=controls, padding=ft.Padding.only(bottom=88))  # room for +
+        list_view = ft.ListView(controls=controls, padding=ft.Padding.only(bottom=88))  # room for +
+        self.tab_lists[tab.tab] = list_view
+        return list_view

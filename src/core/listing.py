@@ -35,14 +35,16 @@ def arrange(
     items: Iterable[TripItem], catalogue: Catalogue, show_suggestions: bool
 ) -> list[TabItems]:
     """Visible items by tab (catalogue tab order), then by topic (fixed source
-    order, custom topics last). Items keep their order inside a group, so ticking
-    one never moves it. Tabs with nothing visible are left out."""
+    order, custom topics last). Inside a group, items on the list come before
+    suggestions; otherwise they keep their order, so ticking one never moves
+    it. Tabs with nothing visible are left out."""
     shown = [i for i in items if visible(i, show_suggestions)]
     result = []
     for tab in _ordered((i.tab for i in shown), catalogue.tabs):
         in_tab = [i for i in shown if i.tab == tab]
         groups = tuple(
-            Group(source, tuple(i for i in in_tab if i.source == source))
+            Group(source, tuple(sorted((i for i in in_tab if i.source == source),
+                                       key=lambda i: i.state == State.SUGGESTED)))
             for source in _ordered((i.source for i in in_tab), catalogue.source_order)
         )
         result.append(TabItems(tab, groups))

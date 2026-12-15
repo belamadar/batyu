@@ -86,6 +86,22 @@ def test_add_all_puts_a_group_on_the_list(app, trip_id):
     assert not button.visible
 
 
+def test_added_suggestions_move_up_in_place(app, trip_id):
+    screen = trip.TripScreen(app, trip_id)
+    list_view = screen.tab_lists[screen.tab]
+    rows = [c for c in list_view.controls if c in {r.control for r in screen.rows.values()}]
+    order = [next(i for i, r in screen.rows.items() if r.control is c) for c in rows]
+    first_group = [i for i in order if screen.items[i].source == screen.items[order[0]].source]
+    last = first_group[-1]
+    screen.rows[last].advance()  # + on the group's last suggestion
+    assert screen.tab_lists[screen.tab] is list_view  # reordered, not rebuilt
+    assert list_view.controls[1] is screen.rows[last].control  # first under the header
+    screen.rows[last].advance()  # ticking it moves nothing
+    assert list_view.controls[1] is screen.rows[last].control
+    screen.set_states([last], State.SUGGESTED)  # off the list: back in its place
+    assert list_view.controls[len(first_group)] is screen.rows[last].control
+
+
 def test_picked_date_rounds_to_the_nearest_midnight():
     from datetime import datetime, timezone
     assert picked_date(datetime(2027, 6, 30, 22, 0, tzinfo=timezone.utc)) == date(2027, 7, 1)
