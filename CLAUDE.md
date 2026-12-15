@@ -111,7 +111,8 @@ The 1.x API differs from most examples online. Read the installed source
   - Rows never move when tapped.
 - **New trip form:** options are two-column tiles with large Lucide icons.
   "Dresses and skirts" (`triangle`) and "bras" (`ribbon`) have placeholder
-  icons, because Lucide has no clothing icons for them.
+  icons, because Lucide has no clothing icons for them. Make-up uses `brush`,
+  period products `droplet`, cycling `person-cycling`, pets `paw-print`.
 - **Item details** (milestone 3, not yet confirmed by the owner): a pencil
   button on each row opens them; tapping the row still moves the item
   forward. The form has name, quantity (− and +, down to no number), category,
