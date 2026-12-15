@@ -13,7 +13,19 @@ env:
   FLET_CLI_LOG_FORMAT: github
 
 jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - run: uv sync --locked
+      - run: uv run pytest
+
   build:
+    needs: test
     name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
