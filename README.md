@@ -25,3 +25,17 @@ Run on the desktop during development:
 ```bash
 uv run flet run src/main.py
 ```
+
+## Tests
+
+```bash
+uv run pytest
+```
+
+## Layout
+
+- `src/core/`: catalogue, suggestion rules, models and SQLite storage. No Flet imports.
+- `src/data/catalogue.json`: the item catalogue. Items have no names; names are in
+  `src/data/i18n/<language>.json` (`item.<id>`, `tab.<id>`, `topic.<id>`, ...).
+  A new language is one new file; missing keys fall back to English, and
+  `tests/test_catalogue.py` lists them.

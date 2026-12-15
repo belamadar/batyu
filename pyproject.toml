@@ -10,6 +10,10 @@ dependencies = ["flet==1.1.4"]
 [dependency-groups]
 dev = ["flet[all]==1.1.4", "pytest"]
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
 [tool.flet]
 product = "Batyu"
 # Provisional application ID: confirm before the first release (it cannot be changed on Google Play).
