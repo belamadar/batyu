@@ -11,7 +11,7 @@ dependencies = ["flet==1.1.4"]
 dev = ["flet[all]==1.1.4", "pytest"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "tools"]
 testpaths = ["tests"]
 
 [tool.flet]

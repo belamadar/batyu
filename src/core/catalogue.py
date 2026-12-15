@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -41,6 +41,8 @@ class Catalogue:
     clothing_sets: tuple[str, ...]
     luggage: tuple[str, ...]
     items: tuple[CatalogueItem, ...]
+    icons: dict[str, str] = field(default_factory=dict)
+    """Lucide icon name of each activity, transport, weather and clothing set."""
 
     @property
     def source_order(self) -> tuple[str, ...]:
@@ -138,7 +140,18 @@ def parse_catalogue(data: dict) -> Catalogue:
                 emoji=emoji,
             )
         )
-    return Catalogue(tabs, activities, transport, weather, clothing_sets, luggage, tuple(items))
+    icons = data.get("icons")
+    if not isinstance(icons, dict):
+        raise CatalogueError("'icons' must be an object")
+    options = sources + weather + clothing_sets
+    for option in options:
+        if not isinstance(icons.get(option), str) or not icons[option]:
+            raise CatalogueError(f"no icon for option {option!r}")
+    unknown = sorted(set(icons) - set(options))
+    if unknown:
+        raise CatalogueError(f"icons for unknown options {unknown}")
+    return Catalogue(tabs, activities, transport, weather, clothing_sets, luggage, tuple(items),
+                     dict(icons))
 
 
 def load_catalogue(path: Path | str = CATALOGUE_FILE) -> Catalogue:

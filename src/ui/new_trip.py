@@ -20,14 +20,14 @@ class _OptionGrid:
     """Two columns of large toggle tiles, each with a Lucide icon and a label.
     `selected` keeps catalogue order."""
 
-    def __init__(self, ids: tuple[str, ...], label, selected: tuple[str, ...] = ()):
+    def __init__(self, ids: tuple[str, ...], label, icon_path, selected: tuple[str, ...] = ()):
         self.ids = ids
         self._chosen = set(selected)
         self._tiles: dict[str, tuple[ft.Container, ft.Image, ft.Text, ft.Icon]] = {}
         cells = []
         for option in ids:
             icon = ft.Image(
-                src=option_icon(option), width=30, height=30,
+                src=icon_path(option), width=30, height=30,
                 color_blend_mode=ft.BlendMode.SRC_IN,
             )
             text = ft.Text(label(option), size=15, max_lines=2,
@@ -125,10 +125,14 @@ def view(app: App, trip_id: int | None = None) -> ft.View:
         input_filter=ft.NumbersOnlyInputFilter(),
         width=260,
     )
-    transport = _OptionGrid(cat.transport, t.topic, selected=choices.transport)
-    weather = _OptionGrid(cat.weather, lambda w: t(f"weather.{w}"), selected=choices.weather)
-    activities = _OptionGrid(cat.activities, t.topic, selected=choices.activities)
-    clothing_sets = _OptionGrid(cat.clothing_sets, lambda c: t(f"clothing_set.{c}"),
+    def icon(option: str) -> str:
+        return option_icon(cat, option)
+
+    transport = _OptionGrid(cat.transport, t.topic, icon, selected=choices.transport)
+    weather = _OptionGrid(cat.weather, lambda w: t(f"weather.{w}"), icon,
+                          selected=choices.weather)
+    activities = _OptionGrid(cat.activities, t.topic, icon, selected=choices.activities)
+    clothing_sets = _OptionGrid(cat.clothing_sets, lambda c: t(f"clothing_set.{c}"), icon,
                                 selected=choices.clothing_sets)
 
     def save():

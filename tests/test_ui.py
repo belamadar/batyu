@@ -101,7 +101,7 @@ def test_every_option_has_an_icon(catalogue):
     assets = Path(__file__).parents[1] / "src" / "assets"
     options = catalogue.transport + catalogue.weather + catalogue.activities + catalogue.clothing_sets
     for option in options:
-        assert (assets / option_icon(option)).is_file(), option
+        assert (assets / option_icon(catalogue, option)).is_file(), option
 
 
 @pytest.fixture

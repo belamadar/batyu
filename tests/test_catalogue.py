@@ -34,6 +34,8 @@ def test_every_tab_has_items(catalogue):
         (lambda d: d["items"][0].update(quantity={"per_day": 1, "max": 0}), "max"),
         (lambda d: d["items"][0].update(name="Socks"), "unknown keys"),
         (lambda d: d.update(format=99), "format"),
+        (lambda d: d["icons"].pop("plane"), "no icon"),
+        (lambda d: d["icons"].update(nope="x"), "unknown options"),
     ],
 )
 def test_invalid_catalogue_is_rejected(raw, change, message):

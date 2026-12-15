@@ -42,6 +42,7 @@ building, releases and the layout; this file covers how to work on it.
 uv run pytest -q                                  # all tests, about a second
 uv run flet run -r src/main.py                    # phone-sized desktop window, reloads on save
 timeout 20 uv run flet run -n src/main.py         # hidden window: start-up errors only
+uv run python tools/catalogue_editor/main.py      # catalogue editor (--web for a browser)
 ```
 
 ## Code layout and conventions
@@ -60,6 +61,14 @@ timeout 20 uv run flet run -n src/main.py         # hidden window: start-up erro
   `month.*`, …). English and Hungarian must both have every key; a test lists
   any that are missing. Plurals use `<key>_one` / `<key>_other` with
   `Translator.count`.
+- Catalogue: `src/data/catalogue.json` (one item per line, a blank line
+  between categories) and the names in the translation files. The owner
+  edits both with the catalogue editor (`tools/catalogue_editor/`:
+  `document.py` is Flet-free, `editor.py` is the window). It writes the
+  translation files in a fixed order (options, items by category, then the
+  `ui.*`/`month.*` strings as they were), so edit them by hand in that
+  layout or `tests/test_catalogue_editor.py` fails. The catalogue's `icons`
+  maps every topic, weather and set to a bundled Lucide SVG.
 - Storage: SQLite with `PRAGMA user_version` migrations. A schema change is a
   new entry appended to `MIGRATIONS`; never edit an old one.
 - `tests/test_ui.py` builds the screens without a running app, with

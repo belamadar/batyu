@@ -29,6 +29,30 @@ uv run pytest                    # unit tests, about a second
 uv run flet run -r src/main.py   # phone-sized desktop window, reloads on save
 ```
 
+### Editing the item catalogue
+
+```bash
+uv run python tools/catalogue_editor/main.py         # desktop window
+uv run python tools/catalogue_editor/main.py --web   # or in the browser
+```
+
+The catalogue editor changes `src/data/catalogue.json` and the translation files
+in place:
+
+- **Items:** search by any name, id or emoji. Filter by category, topic,
+  weather, "also include" set, quantity rule or missing translation. Add,
+  duplicate, delete and reorder items. Set their names, emoji, category,
+  topics, weather, sets and quantity rule. The form previews how many a 3, 7
+  and 14-day trip suggests.
+- **Options:** categories, activities, transport, weather, "also include" sets
+  and luggage, with their names, order and icons.
+
+It refuses to save anything the app could not load. An item's id is fixed once
+saved, because trips refer to items by it. A deleted item's names stay in the
+translation files for trips that already have it. After saving, run
+`uv run pytest`, which also checks that every name is translated, then commit
+and push.
+
 ## Releases and installing on a phone
 
 CI (`.github/workflows/build.yml`) tests every push and builds one APK per ABI.
@@ -80,7 +104,8 @@ throwaway debug key, and nothing is published.
   models and SQLite storage. No Flet imports, so it is all unit-tested.
 - `src/ui/`: the Flet screens. `app.py` routes between them.
 - `src/assets/icons/lucide/`: icons from [Lucide](https://lucide.dev) 1.92.0
-  (ISC licence, in the same folder); `src/ui/icons.py` maps options to them.
+  (ISC licence, in the same folder); the catalogue's `icons` maps options to them.
+- `tools/catalogue_editor/`: the desktop catalogue editor. It is not part of the app.
 - `src/data/catalogue.json`: the item catalogue. Items have no names; names are in
   `src/data/i18n/<language>.json` (`item.<id>`, `tab.<id>`, `topic.<id>`, ...).
   A new language is one new file; missing keys fall back to English, and
