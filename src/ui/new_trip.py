@@ -10,31 +10,61 @@ import flet as ft
 from core import planner
 from core.models import TripChoices
 from ui.app import picked_date
+from ui.icons import option_icon
 
 if TYPE_CHECKING:
     from ui.app import App
 
 
-class _ChipGroup:
-    """A wrapping row of filter chips; `selected` keeps catalogue order."""
+class _OptionGrid:
+    """Two columns of large toggle tiles, each with a Lucide icon and a label.
+    `selected` keeps catalogue order."""
 
     def __init__(self, ids: tuple[str, ...], label, selected: tuple[str, ...] = ()):
         self.ids = ids
         self._chosen = set(selected)
-        self.control = ft.Row(
-            wrap=True,
-            spacing=8,
-            run_spacing=4,
-            controls=[
-                ft.Chip(label=label(i), selected=i in self._chosen, data=i, on_select=self._toggle)
-                for i in ids
-            ],
-        )
+        self._tiles: dict[str, tuple[ft.Container, ft.Image, ft.Text, ft.Icon]] = {}
+        cells = []
+        for option in ids:
+            icon = ft.Image(
+                src=option_icon(option), width=30, height=30,
+                color_blend_mode=ft.BlendMode.SRC_IN,
+            )
+            text = ft.Text(label(option), size=15, max_lines=2,
+                           overflow=ft.TextOverflow.ELLIPSIS, expand=True)
+            check = ft.Icon(ft.Icons.CHECK_CIRCLE, size=18)
+            tile = ft.Container(
+                content=ft.Row([icon, text, check], spacing=12),
+                height=64,
+                padding=ft.Padding.symmetric(horizontal=12),
+                border_radius=12,
+                ink=True,
+                on_click=self._toggle_handler(option),
+            )
+            self._tiles[option] = (tile, icon, text, check)
+            self._style(option)
+            cells.append(ft.Container(content=tile, col=6))
+        self.control = ft.ResponsiveRow(cells, spacing=8, run_spacing=8)
 
-    def _toggle(self, e: ft.Event[ft.Chip]):
-        chip = e.control
-        self._chosen ^= {chip.data}
-        chip.selected = chip.data in self._chosen
+    def _style(self, option: str) -> None:
+        tile, icon, text, check = self._tiles[option]
+        on = option in self._chosen
+        tile.bgcolor = ft.Colors.PRIMARY_CONTAINER if on else ft.Colors.SURFACE_CONTAINER_HIGH
+        tile.border = ft.Border.all(2 if on else 1,
+                                    ft.Colors.PRIMARY if on else ft.Colors.OUTLINE_VARIANT)
+        icon.color = ft.Colors.ON_PRIMARY_CONTAINER if on else ft.Colors.ON_SURFACE_VARIANT
+        text.color = ft.Colors.ON_PRIMARY_CONTAINER if on else None
+        text.weight = ft.FontWeight.W_600 if on else ft.FontWeight.NORMAL
+        check.visible = on
+        check.color = ft.Colors.PRIMARY
+
+    def _toggle_handler(self, option: str):
+        def toggle():
+            self._chosen ^= {option}
+            self._style(option)
+            self._tiles[option][0].update()
+
+        return toggle
 
     @property
     def selected(self) -> tuple[str, ...]:
@@ -54,7 +84,7 @@ def view(app: App) -> ft.View:
         autofocus=True,
     )
     dates_button = ft.OutlinedButton(icon=ft.Icons.DATE_RANGE)
-    days_text = ft.Text()
+    days_text = ft.Text(size=15)
 
     def show_dates():
         dates_button.content = t.date_range(dates["start"], dates["end"])
@@ -86,10 +116,10 @@ def view(app: App) -> ft.View:
         input_filter=ft.NumbersOnlyInputFilter(),
         width=260,
     )
-    transport = _ChipGroup(cat.transport, t.topic)
-    weather = _ChipGroup(cat.weather, lambda w: t(f"weather.{w}"))
-    activities = _ChipGroup(cat.activities, t.topic, selected=TripChoices().activities)
-    clothing_sets = _ChipGroup(cat.clothing_sets, lambda c: t(f"clothing_set.{c}"))
+    transport = _OptionGrid(cat.transport, t.topic)
+    weather = _OptionGrid(cat.weather, lambda w: t(f"weather.{w}"))
+    activities = _OptionGrid(cat.activities, t.topic, selected=TripChoices().activities)
+    clothing_sets = _OptionGrid(cat.clothing_sets, lambda c: t(f"clothing_set.{c}"))
 
     def create():
         trip_name = name.value.strip()
@@ -124,7 +154,7 @@ def view(app: App) -> ft.View:
     def section(title: str, *controls: ft.Control) -> ft.Control:
         return ft.Column(
             spacing=8,
-            controls=[ft.Text(title, theme_style=ft.TextThemeStyle.TITLE_SMALL), *controls],
+            controls=[ft.Text(title, size=17, weight=ft.FontWeight.W_600), *controls],
         )
 
     return ft.View(
@@ -145,7 +175,8 @@ def view(app: App) -> ft.View:
                     laundry,
                     section(t("ui.transport"), transport.control),
                     section(t("ui.weather"), weather.control,
-                            ft.Text(t("ui.weather_hint"), size=12)),
+                            ft.Text(t("ui.weather_hint"), size=13,
+                                    color=ft.Colors.ON_SURFACE_VARIANT)),
                     section(t("ui.activities"), activities.control),
                     section(t("ui.clothing_sets"), clothing_sets.control),
                     ft.FilledButton(t("ui.create"), icon=ft.Icons.CHECK, on_click=create),

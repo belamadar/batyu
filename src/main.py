@@ -10,6 +10,14 @@ from ui.app import App
 # Seed colour for the light and dark Material colour schemes.
 SEED_COLOUR = "#3F6E5A"
 
+# Flutter locale per translation. It decides date picker texts and the first day
+# of the week: British English, unlike US English, starts weeks on Monday.
+FLUTTER_LOCALES = {"en": ft.Locale("en", "GB"), "hu": ft.Locale("hu", "HU")}
+
+
+def flutter_locale(code: str) -> ft.Locale:
+    return FLUTTER_LOCALES.get(code, ft.Locale(code))
+
 
 async def _device_languages(page: ft.Page) -> list[str]:
     """Language codes the device prefers, most preferred first."""
@@ -36,8 +44,8 @@ async def main(page: ft.Page):
     storage = Storage(default_db_path())
     language = storage.get_setting("language") or pick_language(await _device_languages(page))
     page.locale_configuration = ft.LocaleConfiguration(
-        supported_locales=[ft.Locale(code) for code in available_languages()],
-        current_locale=ft.Locale(language),
+        supported_locales=[flutter_locale(code) for code in available_languages()],
+        current_locale=flutter_locale(language),
     )
     App(page, storage, load_catalogue(), Translator(language)).start()
 

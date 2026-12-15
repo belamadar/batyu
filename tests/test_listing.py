@@ -1,5 +1,5 @@
 from core.catalogue import Catalogue, CatalogueItem
-from core.listing import Mode, arrange, default_mode, progress
+from core.listing import arrange, progress, show_suggestions_by_default
 from core.models import State, TripItem
 
 
@@ -32,31 +32,31 @@ def test_tabs_and_groups_follow_the_fixed_order():
         make_item(4, "clothing", "essentials"),
         make_item(5, "clothing", "plane"),
     ]
-    assert shape(arrange(items, make_catalogue(), Mode.PLAN)) == [
+    assert shape(arrange(items, make_catalogue(), show_suggestions=True)) == [
         ("clothing", [("essentials", [4]), ("plane", [3, 5]), ("custom:Fishing", [2])]),
         ("hygiene", [("beach", [1])]),
     ]
 
 
-def test_pack_mode_hides_suggestions_and_empty_tabs():
+def test_hiding_suggestions_hides_empty_tabs():
     items = [
         make_item(1, "hygiene", "beach"),
         make_item(2, "clothing", "essentials", State.TO_PACK),
         make_item(3, "clothing", "essentials", State.PACKED),
         make_item(4, "clothing", "essentials"),
     ]
-    assert shape(arrange(items, make_catalogue(), Mode.PACK)) == [
+    assert shape(arrange(items, make_catalogue(), show_suggestions=False)) == [
         ("clothing", [("essentials", [2, 3])]),
     ]
 
 
-def test_default_mode_and_progress():
+def test_suggestions_shown_until_something_is_on_the_list():
     suggested = [make_item(1, "clothing", "essentials")]
-    assert default_mode(suggested) == Mode.PLAN
+    assert show_suggestions_by_default(suggested)
     assert progress(suggested) == (0, 0)
     mixed = suggested + [
         make_item(2, "clothing", "essentials", State.TO_PACK),
         make_item(3, "clothing", "essentials", State.PACKED),
     ]
-    assert default_mode(mixed) == Mode.PACK
+    assert not show_suggestions_by_default(mixed)
     assert progress(mixed) == (1, 2)

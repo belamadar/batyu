@@ -1,19 +1,19 @@
-"""A trip's packing list: tabs, topic groups, and the Plan / Pack modes.
+"""A trip's packing list: tabs, then topic groups.
 
-Plan shows every item; ticking one puts it on the list (suggested <-> to_pack).
-Pack shows only the list; ticking one marks it packed (to_pack <-> packed).
-Every tick can be undone by ticking again, and rows never move when ticked.
+Each row shows the item's state: + for a suggestion, an empty box for an item on
+the list, a ticked box for a packed one. Tapping moves it forward (suggestion ->
+on the list) or toggles packed; long-pressing an item on the list takes it off
+again, with Undo. Pack mode hides the suggestions. Rows never move when tapped.
 """
 
 from __future__ import annotations
 
-import json
 from dataclasses import replace
 from typing import TYPE_CHECKING
 
 import flet as ft
 
-from core.listing import Mode, TabItems, arrange, default_mode, progress
+from core.listing import TabItems, arrange, progress, show_suggestions_by_default, visible
 from core.models import State, TripItem
 
 if TYPE_CHECKING:
@@ -33,16 +33,17 @@ class _Row:
     def __init__(self, screen: TripScreen, item: TripItem):
         self.screen = screen
         self.item_id = item.id
-        self.checkbox = ft.Checkbox(on_change=self._toggle)
-        self.title = ft.Text()
-        self.trailing = ft.Row(spacing=4, tight=True)
+        self.leading = ft.Container(width=48, height=48, alignment=ft.Alignment.CENTER)
+        self.title = ft.Text(size=16)
+        self.quantity = ft.Text(size=16, color=ft.Colors.ON_SURFACE_VARIANT)
         self.tile = ft.ListTile(
-            leading=self.checkbox,
+            leading=self.leading,
             title=self.title,
-            trailing=self.trailing,
-            toggle_inputs=True,
-            dense=True,
-            content_padding=ft.Padding.only(left=4, right=16),
+            trailing=self.quantity,
+            on_click=self.advance,
+            on_long_press=self.take_off_list,
+            content_padding=ft.Padding.only(left=4, right=20),
+            min_height=52,
         )
         self.refresh()
 
@@ -52,32 +53,39 @@ class _Row:
 
     def refresh(self) -> None:
         item = self.item
-        mode = self.screen.mode
+        t = self.screen.app.t
+        if item.state == State.SUGGESTED:
+            self.leading.content = ft.IconButton(
+                icon=ft.Icons.ADD_CIRCLE_OUTLINE,
+                icon_color=ft.Colors.PRIMARY,
+                tooltip=t("ui.add_to_list"),
+                on_click=self.advance,
+            )
+        else:
+            self.leading.content = ft.Checkbox(
+                value=item.state == State.PACKED, on_change=self.advance
+            )
         self.title.value = item_label(self.screen.app, item)
-        trailing = []
-        if item.quantity and item.quantity > 1:
-            trailing.append(ft.Text(f"×{item.quantity}"))
-        if mode == Mode.PLAN:
-            self.checkbox.value = item.state != State.SUGGESTED
-            done = False
-            if item.state == State.PACKED:
-                trailing.append(ft.Icon(ft.Icons.LUGGAGE, size=18, color=ft.Colors.PRIMARY))
-        else:
-            self.checkbox.value = item.state == State.PACKED
-            done = item.state == State.PACKED
-        self.title.style = ft.TextStyle(
-            decoration=ft.TextDecoration.LINE_THROUGH if done else ft.TextDecoration.NONE,
-            color=ft.Colors.ON_SURFACE_VARIANT if done else None,
-        )
-        self.trailing.controls = trailing
+        muted = item.state != State.TO_PACK
+        self.title.color = ft.Colors.ON_SURFACE_VARIANT if muted else None
+        self.quantity.value = f"×{item.quantity}" if item.quantity and item.quantity > 1 else ""
 
-    def _toggle(self) -> None:
+    def advance(self) -> None:
+        """Suggestion -> on the list; on the list <-> packed."""
+        state = self.item.state
+        new = State.PACKED if state == State.TO_PACK else State.TO_PACK
+        self.screen.set_states([self.item_id], new)
+
+    def take_off_list(self) -> None:
         item = self.item
-        if self.screen.mode == Mode.PLAN:
-            new = State.SUGGESTED if item.state != State.SUGGESTED else State.TO_PACK
-        else:
-            new = State.TO_PACK if item.state == State.PACKED else State.PACKED
-        self.screen.set_states([item.id], new)
+        if item.state == State.SUGGESTED:
+            return
+        self.screen.set_states([item.id], State.SUGGESTED)
+        self.screen.offer_undo(
+            self.screen.app.t.format("ui.removed", name=item_label(self.screen.app, item)),
+            [item.id],
+            item.state,
+        )
 
 
 class TripScreen:
@@ -86,20 +94,18 @@ class TripScreen:
         t = app.t
         self.trip = app.storage.get_trip(trip_id)  # KeyError if deleted
         self.items: dict[int, TripItem] = {i.id: i for i in app.storage.items(trip_id)}
-        self.mode = default_mode(self.items.values())
-        self.tab = None  # selected tab id, kept across mode changes
+        self.show_suggestions = show_suggestions_by_default(self.items.values())
+        self.tab = None  # selected tab id, kept when the list is rebuilt
         self.tab_ids: list[str] = []
         self.rows: dict[int, _Row] = {}
         self.add_all_buttons: list[tuple[ft.Control, tuple[int, ...]]] = []
 
-        self.progress_text = ft.Text(size=12)
-        self.mode_button = ft.SegmentedButton(
-            selected=[self.mode],
-            segments=[
-                ft.Segment(value=Mode.PLAN, label=t("ui.plan"), icon=ft.Icons.CHECKLIST),
-                ft.Segment(value=Mode.PACK, label=t("ui.pack"), icon=ft.Icons.LUGGAGE),
-            ],
-            on_change=self._mode_changed,
+        self.progress_text = ft.Text(size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.pack_mode = ft.Switch(
+            label=t("ui.pack_mode"),
+            label_position=ft.LabelPosition.LEFT,
+            value=not self.show_suggestions,
+            on_change=self._pack_mode_changed,
         )
         self.body = ft.Container(expand=True)
         self._show_progress()
@@ -111,41 +117,58 @@ class TripScreen:
             appbar=ft.AppBar(
                 title=ft.Column(
                     spacing=0,
-                    controls=[ft.Text(self.trip.name), self.progress_text],
+                    controls=[
+                        ft.Text(self.trip.name, size=18, max_lines=1,
+                                overflow=ft.TextOverflow.ELLIPSIS),
+                        self.progress_text,
+                    ],
                 ),
+                actions=[ft.Container(self.pack_mode, padding=ft.Padding.only(right=12))],
             ),
-            controls=[
-                ft.Container(
-                    padding=ft.Padding.symmetric(horizontal=12, vertical=8),
-                    content=self.mode_button,
-                ),
-                self.body,
-            ],
+            controls=[self.body],
         )
 
     # -- state changes ----------------------------------------------------
 
     def set_states(self, item_ids: list[int], state: State) -> None:
+        if not item_ids:
+            return
         self.app.storage.set_states(item_ids, state)
+        rebuild = False
         for i in item_ids:
             self.items[i] = replace(self.items[i], state=state)
             row = self.rows.get(i)
-            if row:
+            if (row is not None) != visible(self.items[i], self.show_suggestions):
+                rebuild = True  # e.g. taken off the list, or Undo, in pack mode
+            elif row:
                 row.refresh()
                 row.tile.update()
         self._show_progress()
         self.progress_text.update()
-        self._show_add_all_buttons(update=True)
-
-    def _mode_changed(self, e: ft.Event[ft.SegmentedButton]) -> None:
-        selected = e.data or e.control.selected
-        if isinstance(selected, str):
-            selected = json.loads(selected) if selected.startswith("[") else [selected]
-        mode = Mode(selected[0]) if selected else self.mode
-        if mode != self.mode:
-            self.mode = mode
+        if rebuild:
             self._build_body()
             self.body.update()
+        else:
+            self._show_add_all_buttons(update=True)
+
+    def offer_undo(self, message: str, item_ids: list[int], state: State) -> None:
+        self.app.page.show_dialog(
+            ft.SnackBar(
+                content=ft.Text(message),
+                action=self.app.t("ui.undo"),
+                on_action=lambda: self.set_states(item_ids, state),
+            )
+        )
+
+    def _pack_mode_changed(self, e: ft.Event[ft.Switch]) -> None:
+        self.show_suggestions = not e.control.value
+        self._build_body()
+        self.body.update()
+
+    def _tab_changed(self, e: ft.Event[ft.Tabs]) -> None:
+        index = int(e.data) if e.data is not None else e.control.selected_index
+        if 0 <= index < len(self.tab_ids):
+            self.tab = self.tab_ids[index]
 
     def _add_all_handler(self, ids: tuple[int, ...]):
         def add_all():
@@ -154,11 +177,6 @@ class TripScreen:
             )
 
         return add_all
-
-    def _tab_changed(self, e: ft.Event[ft.Tabs]) -> None:
-        index = int(e.data) if e.data is not None else e.control.selected_index
-        if 0 <= index < len(self.tab_ids):
-            self.tab = self.tab_ids[index]
 
     # -- building ---------------------------------------------------------
 
@@ -178,11 +196,11 @@ class TripScreen:
         t = self.app.t
         self.rows = {}
         self.add_all_buttons = []
-        arranged = arrange(self.items.values(), self.app.catalogue, self.mode)
+        arranged = arrange(self.items.values(), self.app.catalogue, self.show_suggestions)
         self.tab_ids = [ti.tab for ti in arranged]
         if not arranged:
             self.body.content = ft.Container(
-                content=ft.Text(t("ui.pack_empty"), text_align=ft.TextAlign.CENTER),
+                content=ft.Text(t("ui.pack_empty"), size=16, text_align=ft.TextAlign.CENTER),
                 alignment=ft.Alignment.CENTER,
                 padding=32,
             )
@@ -201,6 +219,8 @@ class TripScreen:
                     ft.TabBar(
                         scrollable=True,
                         tab_alignment=ft.TabAlignment.START,
+                        label_text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
+                        unselected_label_text_style=ft.TextStyle(size=15),
                         tabs=[ft.Tab(label=t(f"tab.{ti.tab}")) for ti in arranged],
                     ),
                     ft.TabBarView(
@@ -217,9 +237,11 @@ class TripScreen:
         controls: list[ft.Control] = []
         for group in tab.groups:
             ids = tuple(i.id for i in group.items)
-            header = [ft.Text(t.topic(group.source), weight=ft.FontWeight.W_600,
-                              color=ft.Colors.PRIMARY, expand=True)]
-            if self.mode == Mode.PLAN:
+            header: list[ft.Control] = [
+                ft.Text(t.topic(group.source), size=15, weight=ft.FontWeight.W_600,
+                        color=ft.Colors.PRIMARY, expand=True)
+            ]
+            if self.show_suggestions:
                 add_all = ft.TextButton(
                     t("ui.add_all"), icon=ft.Icons.DONE_ALL, on_click=self._add_all_handler(ids)
                 )
@@ -235,12 +257,4 @@ class TripScreen:
                 row = _Row(self, item)
                 self.rows[item.id] = row
                 controls.append(row.tile)
-        if self.mode == Mode.PLAN:
-            controls.insert(
-                0,
-                ft.Container(
-                    padding=ft.Padding.only(left=16, right=16, top=8),
-                    content=ft.Text(t("ui.plan_hint"), size=12),
-                ),
-            )
         return ft.ListView(controls=controls, padding=ft.Padding.only(bottom=24))

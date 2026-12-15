@@ -8,7 +8,6 @@ import pytest
 
 from core import planner
 from core.i18n import Translator
-from core.listing import Mode
 from core.models import State, TripChoices
 from ui import new_trip, trip, trips
 from ui.app import App, picked_date
@@ -38,24 +37,44 @@ def test_new_trip_screen(app):
     assert new_trip.view(app).route == "/new"
 
 
-def test_trip_screen_plan_then_pack(app, trip_id):
+def test_trip_screen_states_and_pack_mode(app, trip_id):
     screen = trip.TripScreen(app, trip_id)
-    assert screen.mode == Mode.PLAN  # nothing on the list yet
+    assert screen.show_suggestions  # nothing on the list yet
     assert screen.progress_text.value == "0/0 bepakolva"
     socks = next(i for i in screen.items.values() if i.catalogue_id == "socks")
+    row = screen.rows[socks.id]
+    assert isinstance(row.leading.content, ft.IconButton)  # + for a suggestion
 
-    screen.rows[socks.id]._toggle()  # Plan: put on the list
+    row.advance()
     assert app.storage.get_item(socks.id).state == State.TO_PACK
-    assert screen.rows[socks.id].checkbox.value is True
-
-    screen.mode = Mode.PACK
-    screen._build_body()
-    assert set(screen.rows) == {socks.id}  # Pack shows only the list
-    screen.rows[socks.id]._toggle()
+    assert row.leading.content.value is False  # empty box
+    row.advance()
     assert app.storage.get_item(socks.id).state == State.PACKED
+    assert row.leading.content.value is True  # ticked box
     assert screen.progress_text.value == "1/1 bepakolva"
-    screen.rows[socks.id]._toggle()  # undo
+    row.advance()  # untick
     assert app.storage.get_item(socks.id).state == State.TO_PACK
+
+    screen.pack_mode.value = True
+    screen._pack_mode_changed(type("E", (), {"control": screen.pack_mode})())
+    assert set(screen.rows) == {socks.id}  # suggestions hidden
+
+
+def test_taking_an_item_off_the_list_can_be_undone(app, trip_id, monkeypatch):
+    screen = trip.TripScreen(app, trip_id)
+    socks = next(i for i in screen.items.values() if i.catalogue_id == "socks")
+    screen.set_states([socks.id], State.PACKED)
+    screen.show_suggestions = False
+    screen._build_body()
+    offers = []
+    monkeypatch.setattr(screen, "offer_undo", lambda *args: offers.append(args))
+    screen.rows[socks.id].take_off_list()
+    assert app.storage.get_item(socks.id).state == State.SUGGESTED
+    assert socks.id not in screen.rows  # hidden in pack mode
+    _, ids, state = offers[0]
+    screen.set_states(ids, state)  # Undo
+    assert app.storage.get_item(socks.id).state == State.PACKED
+    assert socks.id in screen.rows
 
 
 def test_add_all_puts_a_group_on_the_list(app, trip_id):
@@ -72,3 +91,14 @@ def test_picked_date_rounds_to_the_nearest_midnight():
     assert picked_date(datetime(2027, 6, 30, 22, 0, tzinfo=timezone.utc)) == date(2027, 7, 1)
     assert picked_date(datetime(2027, 7, 1, 0, 0)) == date(2027, 7, 1)
     assert picked_date(date(2027, 7, 1)) == date(2027, 7, 1)
+
+
+def test_every_option_has_an_icon(catalogue):
+    from pathlib import Path
+
+    from ui.icons import option_icon
+
+    assets = Path(__file__).parents[1] / "src" / "assets"
+    options = catalogue.transport + catalogue.weather + catalogue.activities + catalogue.clothing_sets
+    for option in options:
+        assert (assets / option_icon(option)).is_file(), option

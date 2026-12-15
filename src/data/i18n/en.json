@@ -158,10 +158,7 @@
   "ui.activities": "Activities",
   "ui.clothing_sets": "Also include",
   "ui.create": "Create",
-  "ui.plan": "Plan",
-  "ui.pack": "Pack",
-  "ui.plan_hint": "Tick what you want to bring.",
-  "ui.pack_empty": "Your list is empty. Choose items in Plan.",
+  "ui.pack_empty": "Your list is empty. Turn off pack mode to see suggestions.",
   "ui.progress": "{packed} of {added} packed",
   "ui.days_one": "{n} day",
   "ui.days_other": "{n} days",
@@ -183,5 +180,9 @@
   "month.9": "Sep",
   "month.10": "Oct",
   "month.11": "Nov",
-  "month.12": "Dec"
+  "month.12": "Dec",
+  "ui.pack_mode": "Pack mode",
+  "ui.add_to_list": "Add to list",
+  "ui.removed": "{name} taken off the list",
+  "ui.undo": "Undo"
 }

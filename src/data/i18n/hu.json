@@ -158,10 +158,7 @@
   "ui.activities": "Tevékenységek",
   "ui.clothing_sets": "Ezeket is",
   "ui.create": "Létrehozás",
-  "ui.plan": "Tervezés",
-  "ui.pack": "Pakolás",
-  "ui.plan_hint": "Jelöld be, amit viszel.",
-  "ui.pack_empty": "A listád üres. Válassz a Tervezés nézetben.",
+  "ui.pack_empty": "A listád üres. Kapcsold ki a pakolást a javaslatokhoz.",
   "ui.progress": "{packed}/{added} bepakolva",
   "ui.days_one": "{n} nap",
   "ui.days_other": "{n} nap",
@@ -183,5 +180,9 @@
   "month.9": "szept.",
   "month.10": "okt.",
   "month.11": "nov.",
-  "month.12": "dec."
+  "month.12": "dec.",
+  "ui.pack_mode": "Pakolás",
+  "ui.add_to_list": "Listához adás",
+  "ui.removed": "{name} lekerült a listáról",
+  "ui.undo": "Visszavonás"
 }

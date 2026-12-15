@@ -24,7 +24,7 @@ def view(app: App) -> ft.View:
         )
     else:
         body = ft.Container(
-            content=ft.Text(t("ui.no_trips"), text_align=ft.TextAlign.CENTER),
+            content=ft.Text(t("ui.no_trips"), size=16, text_align=ft.TextAlign.CENTER),
             alignment=ft.Alignment.CENTER,
             padding=32,
             expand=True,
@@ -69,8 +69,8 @@ def _trip_card(app: App, summary: TripSummary) -> ft.Control:
             spacing=0,
             controls=[
                 ft.ListTile(
-                    title=ft.Text(trip.name, weight=ft.FontWeight.W_600),
-                    subtitle=ft.Text(dates),
+                    title=ft.Text(trip.name, size=18, weight=ft.FontWeight.W_600),
+                    subtitle=ft.Text(dates, size=15),
                     trailing=menu,
                     on_click=lambda: app.go(f"/trip/{trip.id}"),
                 ),
@@ -82,7 +82,7 @@ def _trip_card(app: App, summary: TripSummary) -> ft.Control:
                             ft.ProgressBar(value=summary.percent / 100),
                             ft.Text(
                                 t.format("ui.progress", packed=summary.packed, added=summary.added),
-                                size=12,
+                                size=14,
                             ),
                         ],
                     ),
