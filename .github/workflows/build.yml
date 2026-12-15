@@ -28,24 +28,7 @@ jobs:
           - target: aab
             args: "--no-android-legacy-packaging"
     steps:
-      # The repository uses SHA-256 object IDs, which actions/checkout cannot
-      # fetch (it always creates a SHA-1 repository), so check out by hand.
-      - name: Check out
-        env:
-          TOKEN: ${{ github.token }}
-        run: |
-          git init -q --object-format=sha256 .
-          git remote add origin "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          git -c http.extraheader="AUTHORIZATION: basic $auth" \
-            fetch -q --no-tags --depth=1 origin "$GITHUB_SHA"
-          git checkout -q FETCH_HEAD
-          git log -1 --format='%H %s'
-
-      - uses: astral-sh/setup-uv@v6
-        with:
-          python-version: "3.13"
+      - uses: actions/checkout@v4
 
       # Fewer downloads from Maven Central / pub.dev (which rate-limit) on later runs.
       - uses: actions/cache@v4
