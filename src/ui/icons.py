@@ -30,14 +30,18 @@ OPTION_ICONS = {
     "swimming": "person-swimming",
     "international": "globe",
     "hiking": "footprints",
+    "cycling": "person-cycling",
     "mobile_office": "laptop",
     "camping": "tent",
     "business": "briefcase",
     "fitness": "dumbbell",
     "wintersport": "mountain-snow",
+    "pets": "paw-print",
     # clothing sets (Lucide has no dress or bra icon)
     "dresses_skirts": "triangle",
     "bras": "ribbon",
+    "makeup": "brush",
+    "period_products": "droplet",
     "baby": "baby",
 }
 
