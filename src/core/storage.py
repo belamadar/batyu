@@ -141,6 +141,20 @@ def _item(row: sqlite3.Row) -> TripItem:
     )
 
 
+def _item_columns(fields: dict) -> dict:
+    """Trip item fields as column values, after checking they may be changed."""
+    unknown = set(fields) - EDITABLE_ITEM_FIELDS
+    if unknown:
+        raise ValueError(f"cannot update {sorted(unknown)}")
+    fields = dict(fields)
+    if "state" in fields:
+        fields["state"] = str(State(fields["state"]))
+    for flag in ("shopping", "bought"):
+        if flag in fields:
+            fields[flag] = int(bool(fields[flag]))
+    return fields
+
+
 def _custom(row: sqlite3.Row) -> CustomItem:
     return CustomItem(**{k: row[k] for k in TABLES["custom_item"]})
 
@@ -257,6 +271,51 @@ class Storage:
             )
         return self.get_trip(trip_id)
 
+    def update_trip_plan(
+        self,
+        trip_id: int,
+        *,
+        name: str,
+        start_date: date,
+        end_date: date,
+        laundry_days: int | None,
+        choices: TripChoices,
+        new_items: Iterable[NewItem] = (),
+        deleted_ids: Iterable[int] = (),
+        item_updates: dict[int, dict] | None = None,
+    ) -> Trip:
+        """Change a trip's details and choices, and apply the matching item
+        changes, in one transaction."""
+        if end_date < start_date:
+            raise ValueError("end date is before start date")
+        updates = {i: _item_columns(f) for i, f in (item_updates or {}).items()}
+        with self._tx() as db:
+            db.execute(
+                "UPDATE trip SET name = ?, start_date = ?, end_date = ?, laundry_days = ?"
+                " WHERE id = ?",
+                (name, start_date.isoformat(), end_date.isoformat(), laundry_days or None,
+                 trip_id),
+            )
+            db.execute("DELETE FROM trip_choice WHERE trip_id = ?", (trip_id,))
+            db.executemany(
+                "INSERT INTO trip_choice (trip_id, kind, value) VALUES (?, ?, ?)",
+                [(trip_id, str(kind), value) for kind, value in choices.rows()],
+            )
+            db.executemany(
+                "DELETE FROM trip_item WHERE id = ? AND trip_id = ?",
+                [(i, trip_id) for i in deleted_ids],
+            )
+            for item_id, fields in updates.items():
+                if fields:
+                    assignments = ", ".join(f"{k} = ?" for k in fields)
+                    db.execute(
+                        f"UPDATE trip_item SET {assignments} WHERE id = ? AND trip_id = ?",
+                        (*fields.values(), item_id, trip_id),
+                    )
+            for item in new_items:
+                self._insert_item(db, trip_id, item)
+        return self.get_trip(trip_id)
+
     def list_trips(self) -> list[TripSummary]:
         rows = self._db.execute(
             """
@@ -350,14 +409,7 @@ class Storage:
             )
 
     def update_item(self, item_id: int, **fields) -> TripItem:
-        unknown = set(fields) - EDITABLE_ITEM_FIELDS
-        if unknown:
-            raise ValueError(f"cannot update {sorted(unknown)}")
-        if "state" in fields:
-            fields["state"] = str(State(fields["state"]))
-        for flag in ("shopping", "bought"):
-            if flag in fields:
-                fields[flag] = int(bool(fields[flag]))
+        fields = _item_columns(fields)
         if fields:
             assignments = ", ".join(f"{k} = ?" for k in fields)
             with self._tx() as db:

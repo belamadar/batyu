@@ -52,7 +52,10 @@ timeout 20 uv run flet run -n src/main.py         # hidden window: start-up erro
   formatting (`i18n.py`), storage (`storage.py`) and trip creation
   (`planner.py`).
 - `src/ui/` holds the screens. `app.py` routes between them: the trips list
-  is always at the bottom of the view stack, then `/new` or `/trip/<id>`.
+  is always at the bottom of the view stack, then `/new` or `/trip/<id>`,
+  optionally followed by `/edit`, `/add/<tab>` or `/item/<item id>`. Each
+  screen is rebuilt from storage on every route change; what the trip screen
+  must keep (open tab, pack mode) lives in `App.trip_state`.
 - Strings: every UI string is a key in `src/data/i18n/<code>.json` (`ui.*`,
   `month.*`, …). English and Hungarian must both have every key; a test lists
   any that are missing. Plurals use `<key>_one` / `<key>_other` with
@@ -109,17 +112,28 @@ The 1.x API differs from most examples online. Read the installed source
 - **New trip form:** options are two-column tiles with large Lucide icons.
   "Dresses and skirts" (`triangle`) and "bras" (`ribbon`) have placeholder
   icons, because Lucide has no clothing icons for them.
+- **Item details** (milestone 3, not yet confirmed by the owner): a pencil
+  button on each row opens them; tapping the row still moves the item
+  forward. The form has name, quantity (− and +, down to no number), category,
+  topic, luggage, emoji, notes and "Add to shopping list", and saves with
+  Save. It can take the item off the list or delete it from the trip (with a
+  confirmation). A catalogue item keeps its translated name until renamed.
+  Rows show the luggage (if not main) and the first line of the notes.
+- **Add item:** the + button, defaulting to the open tab and Essentials. The
+  item goes on the list and is remembered for later trips.
+- **Editing a trip** re-runs the suggestions: new matches are suggested,
+  suggestions that no longer match go, items on the list stay, and catalogue
+  quantities follow the new dates unless the user changed them.
+- **Duplicating** opens the copy's edit form, to rename it and set dates.
 - **Look:** large text (rows at 16 pt) and a low header. The light and dark
   themes follow the system, with colours seeded from forest green `#3F6E5A`.
 
 ## Status
 
-Milestones 0–2 are done. The latest feedback round (larger text, option grid,
-Monday weeks, one list) shipped as `2026.12.0-alpha.dev.6`; the owner's
-verdict on it is still pending. Next is milestone 3:
-- an item details screen with explicit "remove from list";
-- adding your own items;
-- editing and duplicating trips.
+Milestones 0–2 are done. Milestone 3 (item details, adding your own items,
+editing and duplicating trips) is implemented and waiting for the owner to try
+it on a phone. Not in it yet: typing a new custom topic (only existing topics
+can be chosen), and editing a remembered custom item outside a trip.
 
 Later milestones:
 - **4 (polish):** search, filters, a summary/export screen, the shopping list,

@@ -52,6 +52,16 @@ def _trip_card(app: App, summary: TripSummary) -> ft.Control:
         icon=ft.Icons.MORE_VERT,
         items=[
             ft.PopupMenuItem(
+                content=t("ui.edit"),
+                icon=ft.Icons.EDIT_OUTLINED,
+                on_click=lambda: app.go(f"/trip/{trip.id}/edit"),
+            ),
+            ft.PopupMenuItem(
+                content=t("ui.duplicate"),
+                icon=ft.Icons.CONTENT_COPY,
+                on_click=lambda: app.duplicate_trip(trip.id),
+            ),
+            ft.PopupMenuItem(
                 content=t("ui.delete"),
                 icon=ft.Icons.DELETE_OUTLINE,
                 on_click=lambda: app.confirm(

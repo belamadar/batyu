@@ -4,6 +4,7 @@ Each row shows the item's state: + for a suggestion, an empty box for an item on
 the list, a ticked box for a packed one. Tapping moves it forward (suggestion ->
 on the list) or toggles packed; long-pressing an item on the list takes it off
 again, with Undo. Pack mode hides the suggestions. Rows never move when tapped.
+The pencil on each row opens the item's details; + adds your own item.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ import flet as ft
 
 from core.listing import TabItems, arrange, progress, show_suggestions_by_default, visible
 from core.models import State, TripItem
+from ui.item import item_subtitle
 
 if TYPE_CHECKING:
     from ui.app import App
@@ -35,14 +37,29 @@ class _Row:
         self.item_id = item.id
         self.leading = ft.Container(width=48, height=48, alignment=ft.Alignment.CENTER)
         self.title = ft.Text(size=16)
+        self.subtitle = ft.Text(size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+                                color=ft.Colors.ON_SURFACE_VARIANT)
         self.quantity = ft.Text(size=16, color=ft.Colors.ON_SURFACE_VARIANT)
         self.tile = ft.ListTile(
             leading=self.leading,
             title=self.title,
-            trailing=self.quantity,
+            subtitle=self.subtitle,
+            trailing=ft.Row(
+                tight=True,
+                spacing=0,
+                controls=[
+                    self.quantity,
+                    ft.IconButton(
+                        icon=ft.Icons.EDIT_OUTLINED,
+                        icon_color=ft.Colors.ON_SURFACE_VARIANT,
+                        tooltip=screen.app.t("ui.item_details"),
+                        on_click=self.open_details,
+                    ),
+                ],
+            ),
             on_click=self.advance,
             on_long_press=self.take_off_list,
-            content_padding=ft.Padding.only(left=4, right=20),
+            content_padding=ft.Padding.only(left=4, right=4),
             min_height=52,
         )
         self.refresh()
@@ -69,6 +86,11 @@ class _Row:
         muted = item.state != State.TO_PACK
         self.title.color = ft.Colors.ON_SURFACE_VARIANT if muted else None
         self.quantity.value = f"×{item.quantity}" if item.quantity and item.quantity > 1 else ""
+        self.subtitle.value = item_subtitle(self.screen.app, item)
+        self.subtitle.visible = bool(self.subtitle.value)
+
+    def open_details(self) -> None:
+        self.screen.app.go(f"/trip/{self.screen.trip.id}/item/{self.item_id}")
 
     def advance(self) -> None:
         """Suggestion -> on the list; on the list <-> packed."""
@@ -94,8 +116,10 @@ class TripScreen:
         t = app.t
         self.trip = app.storage.get_trip(trip_id)  # KeyError if deleted
         self.items: dict[int, TripItem] = {i.id: i for i in app.storage.items(trip_id)}
-        self.show_suggestions = show_suggestions_by_default(self.items.values())
-        self.tab = None  # selected tab id, kept when the list is rebuilt
+        # Kept in the app while another screen (details, add, edit) is on top.
+        self.state = app.view_state(trip_id)
+        if self.state.show_suggestions is None:
+            self.state.show_suggestions = show_suggestions_by_default(self.items.values())
         self.tab_ids: list[str] = []
         self.rows: dict[int, _Row] = {}
         self.add_all_buttons: list[tuple[ft.Control, tuple[int, ...]]] = []
@@ -123,10 +147,53 @@ class TripScreen:
                         self.progress_text,
                     ],
                 ),
-                actions=[ft.Container(self.pack_mode, padding=ft.Padding.only(right=12))],
+                actions=[
+                    self.pack_mode,
+                    ft.PopupMenuButton(
+                        icon=ft.Icons.MORE_VERT,
+                        items=[
+                            ft.PopupMenuItem(
+                                content=t("ui.edit_trip"),
+                                icon=ft.Icons.EDIT_OUTLINED,
+                                on_click=lambda: app.go(f"/trip/{trip_id}/edit"),
+                            ),
+                            ft.PopupMenuItem(
+                                content=t("ui.duplicate"),
+                                icon=ft.Icons.CONTENT_COPY,
+                                on_click=lambda: app.duplicate_trip(trip_id),
+                            ),
+                        ],
+                    ),
+                ],
+            ),
+            floating_action_button=ft.FloatingActionButton(
+                icon=ft.Icons.ADD, tooltip=t("ui.add_item"), on_click=self.add_item
             ),
             controls=[self.body],
         )
+
+    # The selected tab and pack mode live in the app's view state.
+
+    @property
+    def tab(self) -> str | None:
+        return self.state.tab
+
+    @tab.setter
+    def tab(self, value: str | None) -> None:
+        self.state.tab = value
+
+    @property
+    def show_suggestions(self) -> bool:
+        return bool(self.state.show_suggestions)
+
+    @show_suggestions.setter
+    def show_suggestions(self, value: bool) -> None:
+        self.state.show_suggestions = value
+
+    def add_item(self) -> None:
+        """Add your own item, in the tab that is open."""
+        tab = self.tab or self.app.catalogue.tabs[0]
+        self.app.go(f"/trip/{self.trip.id}/add/{tab}")
 
     # -- state changes ----------------------------------------------------
 
@@ -257,4 +324,4 @@ class TripScreen:
                 row = _Row(self, item)
                 self.rows[item.id] = row
                 controls.append(row.tile)
-        return ft.ListView(controls=controls, padding=ft.Padding.only(bottom=24))
+        return ft.ListView(controls=controls, padding=ft.Padding.only(bottom=88))  # room for +

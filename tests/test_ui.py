@@ -102,3 +102,132 @@ def test_every_option_has_an_icon(catalogue):
     options = catalogue.transport + catalogue.weather + catalogue.activities + catalogue.clothing_sets
     for option in options:
         assert (assets / option_icon(option)).is_file(), option
+
+
+@pytest.fixture
+def routes(app, monkeypatch):
+    """Routes the app navigated to, instead of navigating."""
+    went = []
+    monkeypatch.setattr(app, "go", went.append)
+    return went
+
+
+def test_routes_build_their_view_stacks(app, trip_id):
+    socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
+    for route, last in [
+        ("/new", "/new"),
+        (f"/trip/{trip_id}", f"/trip/{trip_id}"),
+        (f"/trip/{trip_id}/edit", f"/trip/{trip_id}/edit"),
+        (f"/trip/{trip_id}/add/health", f"/trip/{trip_id}/add/health"),
+        (f"/trip/{trip_id}/item/{socks.id}", f"/trip/{trip_id}/item/{socks.id}"),
+        (f"/trip/{trip_id}/item/999999", f"/trip/{trip_id}"),  # deleted item
+    ]:
+        assert app._views_for(route)[-1].route == last, route
+    assert app._views_for("/trip/999999") == []  # deleted trip
+
+
+def test_item_details_saves_changes(app, trip_id, routes):
+    from ui import item
+
+    socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
+    view = item.details_view(app, trip_id, socks.id)
+    form_save = view.appbar.actions[0].on_click
+    # Unchanged name: the catalogue item keeps following the app language.
+    form_save()
+    assert app.storage.get_item(socks.id).name is None
+    assert routes == [f"/trip/{trip_id}"]
+
+
+def test_item_form_edits(app, trip_id, routes):
+    from ui import item
+
+    socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
+    form = item.ItemForm(app, trip_id, name="Zokni", tab="clothing", source="essentials",
+                         quantity=1)
+    form._less()
+    assert form.quantity is None and form.quantity_text.value == "–"
+    form._more()
+    form._more()
+    assert form.quantity == 2
+    form.name.value = " "
+    assert form.valid_name() is None and form.name.error
+
+
+def test_item_details_rename_notes_and_take_off(app, trip_id, routes, monkeypatch):
+    from ui import item
+
+    socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
+    app.storage.set_state(socks.id, State.TO_PACK)
+    captured = {}
+    real_form = item.ItemForm
+
+    def spy(*args, **kwargs):
+        captured["form"] = real_form(*args, **kwargs)
+        return captured["form"]
+
+    monkeypatch.setattr(item, "ItemForm", spy)
+    view = item.details_view(app, trip_id, socks.id)
+    form = captured["form"]
+    form.name.value = "Gyapjúzokni"
+    form.notes.value = "  kettő pár  "
+    form.luggage.value = "carry_on"
+    form.shopping.value = True
+    view.appbar.actions[0].on_click()
+    saved = app.storage.get_item(socks.id)
+    assert (saved.name, saved.notes, saved.luggage, saved.shopping) == (
+        "Gyapjúzokni", "kettő pár", "carry_on", True)
+    assert item.item_subtitle(app, saved) == "Kézipoggyász · kettő pár"
+
+    view = item.details_view(app, trip_id, socks.id)
+    take_off = next(c for c in view.controls[0].controls[-2].controls
+                    if isinstance(c, ft.OutlinedButton))
+    take_off.on_click()
+    assert app.storage.get_item(socks.id).state == State.SUGGESTED
+
+
+def test_add_item(app, trip_id, routes, monkeypatch):
+    from ui import item
+
+    captured = {}
+    real_form = item.ItemForm
+    monkeypatch.setattr(item, "ItemForm",
+                        lambda *a, **k: captured.setdefault("form", real_form(*a, **k)))
+    view = item.add_view(app, trip_id, "health")
+    form = captured["form"]
+    assert (form.tab.value, form.source.value, form.quantity) == ("health", "essentials", 1)
+    view.appbar.actions[0].on_click()  # no name
+    assert form.name.error and not routes
+    form.name.value = "Vitamins"
+    view.appbar.actions[0].on_click()
+    added = app.storage.items(trip_id)[-1]
+    assert (added.name, added.tab, added.state) == ("Vitamins", "health", State.TO_PACK)
+    assert [c.name for c in app.storage.custom_items()] == ["Vitamins"]  # remembered
+    assert app.view_state(trip_id).tab == "health"  # the list opens on its tab
+
+
+def test_edit_trip_form_is_prefilled_and_saves(app, trip_id, routes):
+    view = new_trip.view(app, trip_id)
+    name_field = view.controls[0].controls[0]
+    assert name_field.value == "Róma"
+    name_field.value = "Róma 2"
+    view.appbar.actions[0].on_click()
+    assert app.storage.get_trip(trip_id).name == "Róma 2"
+    assert app.storage.trip_choices(trip_id).weather == ("warm",)  # kept
+    assert routes == [f"/trip/{trip_id}"]
+
+
+def test_duplicate_opens_the_copy_for_editing(app, trip_id, routes):
+    app.duplicate_trip(trip_id)
+    copy = app.storage.list_trips()[0].trip
+    assert copy.id != trip_id and copy.name == "Róma (másolat)"
+    assert routes == [f"/trip/{copy.id}/edit"]
+
+
+def test_trip_screen_keeps_tab_and_pack_mode(app, trip_id, routes):
+    screen = trip.TripScreen(app, trip_id)
+    screen.tab = screen.tab_ids[1]
+    screen.show_suggestions = False
+    again = trip.TripScreen(app, trip_id)
+    assert again.tab == screen.tab_ids[1] and not again.show_suggestions
+    again.add_item()
+    assert routes[-1] == f"/trip/{trip_id}/add/{screen.tab_ids[1]}"
