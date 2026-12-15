@@ -30,6 +30,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+
       # Fewer downloads from Maven Central / pub.dev (which rate-limit) on later runs.
       - uses: actions/cache@v4
         with:
