@@ -4,7 +4,8 @@ Each row shows the item's state: + for a suggestion, an empty box for an item on
 the list, a ticked box for a packed one. Tapping moves it forward (suggestion ->
 on the list) or toggles packed; long-pressing an item on the list takes it off
 again, with Undo. Pack mode hides the suggestions. Rows never move when tapped.
-The pencil on each row opens the item's details; + adds your own item.
+Each row is a card; its ⋮ menu edits, takes off or deletes the item, and +
+adds your own item.
 """
 
 from __future__ import annotations
@@ -31,37 +32,44 @@ def item_label(app: App, item: TripItem) -> str:
     return f"{item.emoji} {name}" if item.emoji else name
 
 
+TITLE_SIZE = 19
+DETAIL_SIZE = 15
+
+
 class _Row:
+    """One item as a card: state box, name, quantity and a ⋮ menu."""
+
     def __init__(self, screen: TripScreen, item: TripItem):
         self.screen = screen
         self.item_id = item.id
+        app = screen.app
         self.leading = ft.Container(width=48, height=48, alignment=ft.Alignment.CENTER)
-        self.title = ft.Text(size=16)
-        self.subtitle = ft.Text(size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
+        self.title = ft.Text(size=TITLE_SIZE)
+        self.subtitle = ft.Text(size=DETAIL_SIZE, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
                                 color=ft.Colors.ON_SURFACE_VARIANT)
-        self.quantity = ft.Text(size=16, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.quantity = ft.Text(size=TITLE_SIZE - 1, color=ft.Colors.ON_SURFACE_VARIANT)
+        self.menu = ft.PopupMenuButton(
+            icon=ft.Icons.MORE_VERT,
+            icon_color=ft.Colors.ON_SURFACE_VARIANT,
+            tooltip=app.t("ui.item_menu"),
+        )
         self.tile = ft.ListTile(
             leading=self.leading,
             title=self.title,
             subtitle=self.subtitle,
-            trailing=ft.Row(
-                tight=True,
-                spacing=0,
-                controls=[
-                    self.quantity,
-                    ft.IconButton(
-                        icon=ft.Icons.EDIT_OUTLINED,
-                        icon_color=ft.Colors.ON_SURFACE_VARIANT,
-                        tooltip=screen.app.t("ui.item_details"),
-                        on_click=self.open_details,
-                    ),
-                ],
-            ),
+            trailing=ft.Row(tight=True, spacing=0, controls=[self.quantity, self.menu]),
             on_click=self.advance,
             on_long_press=self.take_off_list,
-            content_padding=ft.Padding.only(left=4, right=4),
-            min_height=52,
+            content_padding=ft.Padding.only(left=4, right=0),
+            min_height=64,
+            bgcolor=app.card_bgcolor,
+            shape=ft.RoundedRectangleBorder(
+                radius=12, side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
+            ),
         )
+        # The card, with space around it.
+        self.control = ft.Container(content=self.tile,
+                                    margin=ft.Margin.symmetric(horizontal=12, vertical=4))
         self.refresh()
 
     @property
@@ -75,12 +83,13 @@ class _Row:
             self.leading.content = ft.IconButton(
                 icon=ft.Icons.ADD_CIRCLE_OUTLINE,
                 icon_color=ft.Colors.PRIMARY,
+                icon_size=28,
                 tooltip=t("ui.add_to_list"),
                 on_click=self.advance,
             )
         else:
             self.leading.content = ft.Checkbox(
-                value=item.state == State.PACKED, on_change=self.advance
+                value=item.state == State.PACKED, on_change=self.advance, scale=1.2
             )
         self.title.value = item_label(self.screen.app, item)
         muted = item.state != State.TO_PACK
@@ -88,6 +97,31 @@ class _Row:
         self.quantity.value = f"×{item.quantity}" if item.quantity and item.quantity > 1 else ""
         self.subtitle.value = item_subtitle(self.screen.app, item)
         self.subtitle.visible = bool(self.subtitle.value)
+        self.menu.items = self._menu_items(item)
+
+    def _menu_items(self, item: TripItem) -> list[ft.PopupMenuItem]:
+        t = self.screen.app.t
+        items = [ft.PopupMenuItem(content=t("ui.edit"), icon=ft.Icons.EDIT_OUTLINED,
+                                  on_click=self.open_details)]
+        if item.state == State.SUGGESTED:
+            items.append(ft.PopupMenuItem(content=t("ui.add_to_list"), icon=ft.Icons.ADD,
+                                          on_click=self.advance))
+        else:
+            items.append(ft.PopupMenuItem(content=t("ui.take_off_list"),
+                                          icon=ft.Icons.REMOVE_DONE,
+                                          on_click=self.take_off_list))
+        items.append(ft.PopupMenuItem(content=t("ui.delete_item"), icon=ft.Icons.DELETE_OUTLINE,
+                                      on_click=self.confirm_delete))
+        return items
+
+    def confirm_delete(self) -> None:
+        t = self.screen.app.t
+        self.screen.app.confirm(
+            t("ui.delete_item_title"),
+            t.format("ui.delete_item_text", name=item_label(self.screen.app, self.item)),
+            t("ui.delete"),
+            lambda: self.screen.delete_item(self.item_id),
+        )
 
     def open_details(self) -> None:
         self.screen.app.go(f"/trip/{self.screen.trip.id}/item/{self.item_id}")
@@ -138,6 +172,7 @@ class TripScreen:
             route=f"/trip/{trip_id}",
             padding=0,
             spacing=0,
+            bgcolor=app.list_bgcolor,
             appbar=ft.AppBar(
                 title=ft.Column(
                     spacing=0,
@@ -218,6 +253,15 @@ class TripScreen:
         else:
             self._show_add_all_buttons(update=True)
 
+    def delete_item(self, item_id: int) -> None:
+        """Delete an item from the trip (after a confirmation)."""
+        self.app.storage.delete_item(item_id)
+        del self.items[item_id]
+        self._show_progress()
+        self.progress_text.update()
+        self._build_body()
+        self.body.update()
+
     def offer_undo(self, message: str, item_ids: list[int], state: State) -> None:
         self.app.page.show_dialog(
             ft.SnackBar(
@@ -286,8 +330,8 @@ class TripScreen:
                     ft.TabBar(
                         scrollable=True,
                         tab_alignment=ft.TabAlignment.START,
-                        label_text_style=ft.TextStyle(size=15, weight=ft.FontWeight.W_600),
-                        unselected_label_text_style=ft.TextStyle(size=15),
+                        label_text_style=ft.TextStyle(size=17, weight=ft.FontWeight.W_600),
+                        unselected_label_text_style=ft.TextStyle(size=17),
                         tabs=[ft.Tab(label=t(f"tab.{ti.tab}")) for ti in arranged],
                     ),
                     ft.TabBarView(
@@ -305,7 +349,7 @@ class TripScreen:
         for group in tab.groups:
             ids = tuple(i.id for i in group.items)
             header: list[ft.Control] = [
-                ft.Text(t.topic(group.source), size=15, weight=ft.FontWeight.W_600,
+                ft.Text(t.topic(group.source), size=17, weight=ft.FontWeight.W_600,
                         color=ft.Colors.PRIMARY, expand=True)
             ]
             if self.show_suggestions:
@@ -323,5 +367,5 @@ class TripScreen:
             for item in group.items:
                 row = _Row(self, item)
                 self.rows[item.id] = row
-                controls.append(row.tile)
+                controls.append(row.control)
         return ft.ListView(controls=controls, padding=ft.Padding.only(bottom=88))  # room for +

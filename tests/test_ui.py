@@ -231,3 +231,24 @@ def test_trip_screen_keeps_tab_and_pack_mode(app, trip_id, routes):
     assert again.tab == screen.tab_ids[1] and not again.show_suggestions
     again.add_item()
     assert routes[-1] == f"/trip/{trip_id}/add/{screen.tab_ids[1]}"
+
+
+def test_item_menu_follows_the_state(app, trip_id, routes):
+    screen = trip.TripScreen(app, trip_id)
+    socks = next(i for i in screen.items.values() if i.catalogue_id == "socks")
+    row = screen.rows[socks.id]
+    labels = lambda: [m.content for m in row.menu.items]  # noqa: E731
+    assert labels() == ["Szerkesztés", "Listához adás", "Törlés ebből az útból"]
+    row.menu.items[1].on_click()  # add to list
+    assert app.storage.get_item(socks.id).state == State.TO_PACK
+    assert labels()[1] == "Levétel a listáról"
+    row.menu.items[0].on_click()  # edit
+    assert routes == [f"/trip/{trip_id}/item/{socks.id}"]
+
+
+def test_deleting_an_item_from_the_list(app, trip_id):
+    screen = trip.TripScreen(app, trip_id)
+    socks = next(i for i in screen.items.values() if i.catalogue_id == "socks")
+    screen.delete_item(socks.id)
+    assert socks.id not in screen.rows and socks.id not in screen.items
+    assert all(i.id != socks.id for i in app.storage.items(trip_id))

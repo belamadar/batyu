@@ -113,9 +113,11 @@ The 1.x API differs from most examples online. Read the installed source
   "Dresses and skirts" (`triangle`) and "bras" (`ribbon`) have placeholder
   icons, because Lucide has no clothing icons for them. Make-up uses `brush`,
   period products `droplet`, cycling `person-cycling`, pets `paw-print`.
-- **Item details** (milestone 3, not yet confirmed by the owner): a pencil
-  button on each row opens them; tapping the row still moves the item
-  forward. The form has name, quantity (− and +, down to no number), category,
+- **Item menu:** a ⋮ button on each row opens a menu (Edit, Add to list or
+  Take off the list, Delete from this trip with a confirmation); more
+  options will join it later. Tapping the row still moves the item forward.
+- **Item details** (milestone 3, not yet confirmed by the owner): opened with
+  Edit in the item menu. The form has name, quantity (− and +, down to no number), category,
   topic, luggage, emoji, notes and "Add to shopping list", and saves with
   Save. It can take the item off the list or delete it from the trip (with a
   confirmation). A catalogue item keeps its translated name until renamed.
@@ -126,7 +128,9 @@ The 1.x API differs from most examples online. Read the installed source
   suggestions that no longer match go, items on the list stay, and catalogue
   quantities follow the new dates unless the user changed them.
 - **Duplicating** opens the copy's edit form, to rename it and set dates.
-- **Look:** large text (rows at 16 pt) and a low header. The light and dark
+- **Look:** large text (item names 19 pt, details 15 pt, headers 17 pt) and a
+  low header. Each item is a card with a thin outline and a lighter
+  background than the list (`App.card_bgcolor` / `App.list_bgcolor`). The light and dark
   themes follow the system, with colours seeded from forest green `#3F6E5A`.
 
 ## Status

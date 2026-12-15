@@ -386,5 +386,6 @@
   "ui.delete_item": "Delete from this trip",
   "ui.delete_item_title": "Delete item?",
   "ui.delete_item_text": "“{name}” will be deleted from this trip.",
-  "ui.remember_hint": "Batyu will also suggest this item on later trips with the same topic."
+  "ui.remember_hint": "Batyu will also suggest this item on later trips with the same topic.",
+  "ui.item_menu": "More options"
 }

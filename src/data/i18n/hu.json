@@ -386,5 +386,6 @@
   "ui.delete_item": "Törlés ebből az útból",
   "ui.delete_item_title": "Törlöd a tételt?",
   "ui.delete_item_text": "A(z) „{name}” törlődik ebből az útból.",
-  "ui.remember_hint": "A Batyu a későbbi, ugyanilyen témájú utaknál is javasolni fogja ezt a tételt."
+  "ui.remember_hint": "A Batyu a későbbi, ugyanilyen témájú utaknál is javasolni fogja ezt a tételt.",
+  "ui.item_menu": "További lehetőségek"
 }

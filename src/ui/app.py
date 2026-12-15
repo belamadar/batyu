@@ -35,7 +35,23 @@ class App:
     def start(self) -> None:
         self.page.on_route_change = self.show_route
         self.page.on_view_pop = self._view_pop
+        self.page.on_platform_brightness_change = lambda: self.show_route()
         self.show_route()
+
+    @property
+    def dark(self) -> bool:
+        """Whether the dark theme is showing (the theme follows the system)."""
+        page = self.page
+        return page is not None and page.platform_brightness == ft.Brightness.DARK
+
+    @property
+    def list_bgcolor(self) -> str:
+        """Background behind item cards: darker than the cards in both themes."""
+        return ft.Colors.SURFACE if self.dark else ft.Colors.SURFACE_CONTAINER
+
+    @property
+    def card_bgcolor(self) -> str:
+        return ft.Colors.SURFACE_CONTAINER_HIGH if self.dark else ft.Colors.SURFACE_CONTAINER_LOWEST
 
     def go(self, route: str) -> None:
         self.page.navigate(route)
