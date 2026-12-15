@@ -20,17 +20,45 @@ If Flutter is extracted with a different owner (e.g. building as root in a
 container), git refuses to use it; run
 `git config --global --add safe.directory ~/flutter/<version>`.
 
-Run on the desktop during development:
+## Development
 
 ```bash
-uv run flet run src/main.py
+uv run pytest                    # unit tests, about a second
+uv run flet run -r src/main.py   # phone-sized desktop window, reloads on save
 ```
 
-## Tests
+## Releases and installing on a phone
+
+CI (`.github/workflows/build.yml`) tests every push and builds one APK per ABI.
+
+- A push to the default branch publishes a signed **pre-release**
+  `v<version>-dev.<run>`. Only the five newest are kept.
+- Pushing a tag `v<version>` that matches `version` in `pyproject.toml`
+  publishes a **release**, and also builds the Google Play bundle (an artifact
+  of the run, not a release file). Raise `version` after each release.
+- The version code is the CI run number, so every build installs as an update.
+
+To follow builds on a phone, add `https://github.com/belamadar/batyu` to
+[Obtainium](https://obtainium.imranr.dev/), turn on "Include prereleases" for
+development builds, and set the APK filter to `arm64-v8a`.
+
+### Signing key
+
+Releases are signed with a key that exists only on your computer, in your
+backups, and in the repository secrets. It is never committed. Every update
+must be signed with the same key, so if it is lost, users have to uninstall
+and reinstall the app. Create it once:
 
 ```bash
-uv run pytest
+mkdir -p ~/keys
+keytool -genkeypair -keystore ~/keys/batyu-release.p12 -storetype PKCS12 \
+  -alias batyu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Batyu"
+base64 -w0 ~/keys/batyu-release.p12 | gh secret set ANDROID_KEYSTORE_BASE64 -R belamadar/batyu
+gh secret set ANDROID_KEYSTORE_PASSWORD -R belamadar/batyu   # prompts for the password
 ```
+
+Without the secrets, pull requests and forks still build, signed with a
+throwaway debug key, and nothing is published.
 
 ## Layout
 

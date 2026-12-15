@@ -1,73 +1,218 @@
 name: Build Android
 
+# Every push to the default branch publishes a signed development pre-release
+# (v<version>-dev.<run>), and a tag v<version> publishes a release. Obtainium can
+# follow either. Other branches and pull requests only test and build.
+
 on:
   push:
     branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
+# A newer push to the same branch cancels the build still running for it.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
 env:
   FLET_CLI_LOG_FORMAT: github
+  KEY_ALIAS: batyu
 
 jobs:
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+      publish: ${{ steps.version.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
       - run: uv sync --locked
       - run: uv run pytest
 
-  build:
+      # Version name shown on the phone and used as the release tag. The version
+      # code (build number) is the run number, so every build is an update.
+      - name: Version
+        id: version
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          base=$(python3 -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          publish=false
+          if [[ $GITHUB_REF == refs/tags/v* ]]; then
+            version=${GITHUB_REF_NAME#v}
+            if [[ $version != "$base" ]]; then
+              echo "::error::Tag $GITHUB_REF_NAME does not match version $base in pyproject.toml"
+              exit 1
+            fi
+            prerelease=false
+            publish=true
+          else
+            version="$base-dev.$GITHUB_RUN_NUMBER"
+            prerelease=true
+            if [[ $GITHUB_EVENT_NAME == push && $GITHUB_REF == "refs/heads/$DEFAULT_BRANCH" ]]; then
+              publish=true
+            fi
+          fi
+          echo "Version $version, build $GITHUB_RUN_NUMBER, publish $publish"
+          {
+            echo "version=$version"
+            echo "prerelease=$prerelease"
+            echo "publish=$publish"
+          } >> "$GITHUB_OUTPUT"
+
+  # Sideloading (GitHub Releases, Obtainium, IzzyOnDroid): one APK per ABI with
+  # compressed native libraries (see pyproject.toml).
+  apk:
     needs: test
-    name: ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Sideload/IzzyOnDroid: one APK per ABI, compressed native libs (pyproject).
-          - target: apk
-            args: ""
-          # Google Play: modern (uncompressed, page-aligned) native libs.
-          - target: aab
-            args: "--no-android-legacy-packaging"
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+      PUBLISH: ${{ needs.test.outputs.publish }}
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           python-version: "3.13"
 
       # Fewer downloads from Maven Central / pub.dev (which rate-limit) on later runs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
             ~/.pub-cache
-          key: android-${{ matrix.target }}-${{ hashFiles('uv.lock') }}
-          restore-keys: android-${{ matrix.target }}-
+          key: android-apk-${{ hashFiles('uv.lock') }}
+          restore-keys: android-apk-
 
-      - name: Install dependencies
-        run: uv sync --locked
+      - run: uv sync --locked
 
-      # Unsigned (debug key) until release signing is set up in milestone 5.
+      # The key store lives only in the repository secrets. Without it (pull
+      # requests from forks) the APKs are signed with a throwaway debug key and
+      # nothing is published.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z $KEYSTORE_BASE64 ]]; then
+            if [[ $PUBLISH == true ]]; then
+              echo "::error::The ANDROID_KEYSTORE_BASE64 secret is missing; see README.md"
+              exit 1
+            fi
+            echo "::warning::No signing key; the APKs use a debug key"
+            exit 0
+          fi
+          base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.p12"
+          echo "FLET_ANDROID_SIGNING_KEY_STORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
       - name: Build
-        run: uv run flet build ${{ matrix.target }} --yes --verbose ${{ matrix.args }}
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ env.KEY_ALIAS }}
+        run: >
+          uv run flet build apk --yes --verbose
+          --build-version "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
 
-      - name: Sizes
-        run: ls -l build/${{ matrix.target }}
+      - name: Signatures and sizes
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner ~/Android/sdk/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)
+          for apk in build/apk/*.apk; do
+            echo "$apk"
+            if [[ -n $apksigner ]]; then
+              "$apksigner" verify --print-certs "$apk" | grep -E "certificate DN|SHA-256"
+            fi
+          done
+          ls -l build/apk
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
-          name: batyu-${{ matrix.target }}
-          path: build/${{ matrix.target }}/*.${{ matrix.target }}
+          name: batyu-apk
+          path: build/apk/*.apk
+          if-no-files-found: error
+
+      - name: Publish release
+        if: env.PUBLISH == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRERELEASE: ${{ needs.test.outputs.prerelease }}
+        run: |
+          tag="v$VERSION"
+          if [[ $PRERELEASE == true ]]; then
+            subject=$(git log -1 --format=%s)
+            gh release create "$tag" build/apk/*.apk --target "$GITHUB_SHA" --prerelease \
+              --title "Batyu $VERSION" \
+              --notes "Development build of $GITHUB_SHA: $subject"
+            # Keep only the five newest development builds.
+            gh release list --limit 200 --json tagName,isPrerelease,createdAt \
+              --jq '[.[] | select(.isPrerelease and (.tagName | contains("-dev.")))]
+                    | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' |
+              while read -r old; do gh release delete "$old" --cleanup-tag --yes; done
+          else
+            gh release create "$tag" build/apk/*.apk --verify-tag \
+              --title "Batyu $VERSION" --generate-notes
+          fi
+
+  # Google Play: modern (uncompressed, page-aligned) native libraries. Only for
+  # tagged releases and manual runs; download it from the run's artifacts.
+  aab:
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      VERSION: ${{ needs.test.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+        with:
+          python-version: "3.13"
+
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.pub-cache
+          key: android-aab-${{ hashFiles('uv.lock') }}
+          restore-keys: android-aab-
+
+      - run: uv sync --locked
+
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [[ -z $KEYSTORE_BASE64 ]]; then
+            echo "::warning::No signing key; the bundle uses a debug key"
+            exit 0
+          fi
+          base64 -d <<< "$KEYSTORE_BASE64" > "$RUNNER_TEMP/release.p12"
+          echo "FLET_ANDROID_SIGNING_KEY_STORE=$RUNNER_TEMP/release.p12" >> "$GITHUB_ENV"
+
+      - name: Build
+        env:
+          FLET_ANDROID_SIGNING_KEY_STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          FLET_ANDROID_SIGNING_KEY_ALIAS: ${{ env.KEY_ALIAS }}
+        run: >
+          uv run flet build aab --yes --verbose --no-android-legacy-packaging
+          --build-version "$VERSION" --build-number "$GITHUB_RUN_NUMBER"
+
+      - run: ls -l build/aab
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: batyu-aab
+          path: build/aab/*.aab
           if-no-files-found: error
