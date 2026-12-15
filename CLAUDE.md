@@ -130,6 +130,10 @@ The 1.x API differs from most examples online. Read the installed source
 
 ## Status
 
+The catalogue has 219 items, written from scratch (an "essentials only" trip
+suggests 64). Don't add items copied from another app's list or screenshots,
+including PackKing's; write each one independently.
+
 Milestones 0–2 are done. Milestone 3 (item details, adding your own items,
 editing and duplicating trips) is implemented and waiting for the owner to try
 it on a phone. Not in it yet: typing a new custom topic (only existing topics
