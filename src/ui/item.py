@@ -1,9 +1,11 @@
 """Item details and Add item: one form for a trip item's name, quantity,
-category, topic, luggage, emoji, notes and shopping flag.
+category, topic, luggage, emoji and notes.
 
 Details also takes the item off the list (back to a suggestion) or deletes it
-from the trip. Items added here are remembered and suggested again on later
-trips with the same topic.
+from the trip. In Add item, typing a name lists matching catalogue items;
+picking one fills in the form and puts that item on the list. Other items
+added here are remembered and suggested again on later trips with the same
+topic.
 """
 
 from __future__ import annotations
@@ -14,6 +16,7 @@ import flet as ft
 
 from core import planner
 from core.models import DEFAULT_LUGGAGE, State, TripItem, custom_topic
+from core.search import search_catalogue
 
 if TYPE_CHECKING:
     from ui.app import App
@@ -34,7 +37,7 @@ def topic_choices(app: App, trip_id: int, current: str | None = None) -> list[st
 class ItemForm:
     def __init__(self, app: App, trip_id: int, *, name: str = "", tab: str, source: str,
                  luggage: str = DEFAULT_LUGGAGE, quantity: int | None = 1,
-                 emoji: str | None = None, notes: str = "", shopping: bool = False):
+                 emoji: str | None = None, notes: str = ""):
         t = app.t
         cat = app.catalogue
         self.app = app
@@ -60,7 +63,6 @@ class ItemForm:
         self.notes = ft.TextField(label=t("ui.notes"), value=notes, multiline=True,
                                   min_lines=2, max_lines=6,
                                   capitalization=ft.TextCapitalization.SENTENCES)
-        self.shopping = ft.Switch(label=t("ui.shopping"), value=shopping)
 
     @staticmethod
     def _dropdown(label: str, value: str, options: list[tuple[str, str]]) -> ft.Dropdown:
@@ -121,7 +123,6 @@ class ItemForm:
             ft.Row([self.luggage]),
             self.emoji,
             self.notes,
-            self.shopping,
         ]
 
 
@@ -136,7 +137,7 @@ def details_view(app: App, trip_id: int, item_id: int) -> ft.View:
         app, trip_id,
         name=item.name or catalogue_name or "",
         tab=item.tab, source=item.source, luggage=item.luggage, quantity=item.quantity,
-        emoji=item.emoji, notes=item.notes, shopping=item.shopping,
+        emoji=item.emoji, notes=item.notes,
     )
     back = f"/trip/{trip_id}"
 
@@ -154,7 +155,6 @@ def details_view(app: App, trip_id: int, item_id: int) -> ft.View:
             luggage=form.luggage.value,
             emoji=form.emoji_value,
             notes=(form.notes.value or "").strip(),
-            shopping=bool(form.shopping.value),
         )
         app.go(back)
 
@@ -200,35 +200,125 @@ def details_view(app: App, trip_id: int, item_id: int) -> ft.View:
     )
 
 
+MAX_MATCHES = 6
+
+
+class CatalogueMatches:
+    """Catalogue items matching the typed name, under the name field. Picking
+    one fills in the form from the catalogue, or from the trip's own row if the
+    trip already has the item."""
+
+    def __init__(self, app: App, trip_id: int, form: ItemForm):
+        self.app = app
+        self.trip_id = trip_id
+        self.form = form
+        self.picked: planner.CatalogueChoice | None = None
+        self.picked_name = ""
+        self.states = {i.catalogue_id: i.state for i in app.storage.items(trip_id)
+                       if i.catalogue_id}
+        self.list = ft.Column(spacing=0)
+        self.control = ft.Container(
+            content=self.list,
+            visible=False,
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            border_radius=12,
+            bgcolor=app.card_bgcolor,
+            clip_behavior=ft.ClipBehavior.ANTI_ALIAS,
+        )
+        form.name.on_change = self.name_changed
+
+    def name_changed(self) -> None:
+        self.form._clear_error()
+        text = (self.form.name.value or "").strip()
+        if self.picked and text != self.picked_name:
+            self.picked = None  # renamed: it becomes the user's own item
+        matches = [] if self.picked else search_catalogue(
+            self.app.catalogue, self.app.t.item, text, MAX_MATCHES)
+        self.list.controls = [self._tile(item.id) for item in matches]
+        self.control.visible = bool(matches)
+        self.control.update()
+
+    def _tile(self, catalogue_id: str) -> ft.ListTile:
+        t = self.app.t
+        item = self.app.catalogue.by_id[catalogue_id]
+        details = [t(f"tab.{item.tab}")]
+        state = self.states.get(catalogue_id)
+        if state == State.SUGGESTED:
+            details.append(t("ui.match_suggested"))
+        elif state is not None:
+            details.append(t("ui.match_on_list"))
+        return ft.ListTile(
+            leading=ft.Text(item.emoji or "", size=22, width=32, text_align=ft.TextAlign.CENTER),
+            title=ft.Text(t.item(catalogue_id), size=17),
+            subtitle=ft.Text(" · ".join(details), size=14, color=ft.Colors.ON_SURFACE_VARIANT),
+            dense=True,
+            on_click=self._pick_handler(catalogue_id),
+        )
+
+    def _pick_handler(self, catalogue_id: str):
+        def pick():
+            self.pick(catalogue_id)
+
+        return pick
+
+    def pick(self, catalogue_id: str) -> None:
+        form = self.form
+        choice = planner.catalogue_choice(self.app.storage, self.app.catalogue, self.trip_id,
+                                          catalogue_id)
+        self.picked = choice
+        self.picked_name = self.app.t.item(catalogue_id)
+        form.name.value = self.picked_name
+        form.name.error = None
+        form.tab.value = choice.tab
+        if choice.source not in {o.key for o in form.source.options}:
+            form.source.options.append(
+                ft.DropdownOption(key=choice.source, text=self.app.t.topic(choice.source)))
+        form.source.value = choice.source
+        form.luggage.value = choice.luggage
+        form.emoji.value = choice.emoji or ""
+        form.notes.value = choice.notes
+        form.quantity = choice.quantity
+        form._show_quantity()
+        self.control.visible = False
+        self.list.controls = []
+
+
 def add_view(app: App, trip_id: int, tab: str) -> ft.View:
-    """Add your own item to a trip, as `to pack`."""
+    """Add an item to a trip, as `to pack`: a catalogue item picked from the
+    matches, or the user's own."""
     t = app.t
     app.storage.get_trip(trip_id)  # KeyError if deleted
     if tab not in app.catalogue.tabs:
         tab = app.catalogue.tabs[0]
     form = ItemForm(app, trip_id, tab=tab, source="essentials")
     form.name.autofocus = True
+    matches = CatalogueMatches(app, trip_id, form)
 
     def save():
         name = form.valid_name()
         if name is None:
             return
-        planner.add_custom_item(
-            app.storage, trip_id, name,
+        values = dict(
             tab=form.tab.value,
             source=form.source.value,
             luggage=form.luggage.value,
             quantity=form.quantity,
             emoji=form.emoji_value,
             notes=(form.notes.value or "").strip(),
-            shopping=bool(form.shopping.value),
         )
+        if matches.picked and name == matches.picked_name:
+            planner.add_catalogue_item(app.storage, app.catalogue, trip_id,
+                                       matches.picked.catalogue_id, **values)
+        else:
+            planner.add_custom_item(app.storage, trip_id, name, **values)
         app.view_state(trip_id).tab = form.tab.value  # show the new item
         app.go(f"/trip/{trip_id}")
 
     hint = ft.Text(t("ui.remember_hint"), size=13, color=ft.Colors.ON_SURFACE_VARIANT)
+    controls = form.controls()
+    controls.insert(1, matches.control)
     return _form_view(app, route=f"/trip/{trip_id}/add/{tab}", title=t("ui.add_item"),
-                      on_save=save, controls=[*form.controls(), hint])
+                      on_save=save, controls=[*controls, hint])
 
 
 def _form_view(app: App, *, route: str, title: str, on_save, controls) -> ft.View:

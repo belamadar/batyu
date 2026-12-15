@@ -3,9 +3,11 @@
 Each row shows the item's state: + for a suggestion, an empty box for an item on
 the list, a ticked box for a packed one. Tapping moves it forward (suggestion ->
 on the list) or toggles packed; long-pressing an item on the list takes it off
-again, with Undo. Pack mode hides the suggestions. Rows never move when tapped.
-Each row is a card; its ⋮ menu edits, takes off or deletes the item, and +
-adds your own item.
+again, with Undo. Pack mode hides the suggestions. In each topic group, items on
+the list come before suggestions; ticking never moves a row. Each row is a
+card; its ⋮ menu edits, takes off or deletes the item, and + adds your own
+item. A group's heading collapses it, and is struck through once everything
+on the list in it is packed.
 """
 
 from __future__ import annotations
@@ -15,8 +17,11 @@ from typing import TYPE_CHECKING
 
 import flet as ft
 
-from core.listing import TabItems, arrange, progress, show_suggestions_by_default, visible
+from core.listing import (
+    Group, TabItems, arrange, complete, progress, show_suggestions_by_default, visible,
+)
 from core.models import State, TripItem
+from ui.icons import option_icon
 from ui.item import item_subtitle
 
 if TYPE_CHECKING:
@@ -43,7 +48,7 @@ class _Row:
         self.screen = screen
         self.item_id = item.id
         app = screen.app
-        self.leading = ft.Container(width=48, height=48, alignment=ft.Alignment.CENTER)
+        self.leading = ft.Container(width=44, height=40, alignment=ft.Alignment.CENTER)
         self.title = ft.Text(size=TITLE_SIZE)
         self.subtitle = ft.Text(size=DETAIL_SIZE, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS,
                                 color=ft.Colors.ON_SURFACE_VARIANT)
@@ -61,7 +66,8 @@ class _Row:
             on_click=self.advance,
             on_long_press=self.take_off_list,
             content_padding=ft.Padding.only(left=4, right=0),
-            min_height=64,
+            min_height=48,
+            visual_density=ft.VisualDensity.COMPACT,
             bgcolor=app.card_bgcolor,
             shape=ft.RoundedRectangleBorder(
                 radius=12, side=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)
@@ -69,7 +75,7 @@ class _Row:
         )
         # The card, with space around it.
         self.control = ft.Container(content=self.tile,
-                                    margin=ft.Margin.symmetric(horizontal=12, vertical=4))
+                                    margin=ft.Margin.symmetric(horizontal=12, vertical=3))
         self.refresh()
 
     @property
@@ -156,7 +162,6 @@ class TripScreen:
             self.state.show_suggestions = show_suggestions_by_default(self.items.values())
         self.tab_ids: list[str] = []
         self.rows: dict[int, _Row] = {}
-        self.add_all_buttons: list[tuple[ft.Control, tuple[int, ...]]] = []
 
         self.progress_text = ft.Text(size=13, color=ft.Colors.ON_SURFACE_VARIANT)
         self.pack_mode = ft.Switch(
@@ -257,7 +262,7 @@ class TripScreen:
             self._build_body()
             self.body.update()
         else:
-            self._show_add_all_buttons(update=True)
+            self._refresh_headers(update=True)
 
     def _reorder(self, tab: str) -> bool:
         """Put a tab's rows in order again, in place, so the list keeps its
@@ -272,7 +277,7 @@ class TripScreen:
             header = self.headers.get((tab, group.source))
             if header is None or any(i.id not in self.rows for i in group.items):
                 return False
-            controls.append(header)
+            controls.append(header.control)
             controls += [self.rows[i.id].control for i in group.items]
         list_view.controls = controls
         list_view.update()
@@ -306,34 +311,17 @@ class TripScreen:
         if 0 <= index < len(self.tab_ids):
             self.tab = self.tab_ids[index]
 
-    def _add_all_handler(self, ids: tuple[int, ...]):
-        def add_all():
-            self.set_states(
-                [i for i in ids if self.items[i].state == State.SUGGESTED], State.TO_PACK
-            )
-
-        return add_all
-
     # -- building ---------------------------------------------------------
 
     def _show_progress(self) -> None:
         packed, added = progress(self.items.values())
         self.progress_text.value = self.app.t.format("ui.progress", packed=packed, added=added)
 
-    def _show_add_all_buttons(self, update: bool = False) -> None:
-        for button, ids in self.add_all_buttons:
-            visible = any(self.items[i].state == State.SUGGESTED for i in ids)
-            if button.visible != visible:
-                button.visible = visible
-                if update:
-                    button.update()
-
     def _build_body(self) -> None:
         t = self.app.t
         self.rows = {}
-        self.headers: dict[tuple[str, str], ft.Control] = {}
+        self.headers: dict[tuple[str, str], _GroupHeader] = {}
         self.tab_lists: dict[str, ft.ListView] = {}
-        self.add_all_buttons = []
         arranged = arrange(self.items.values(), self.app.catalogue, self.show_suggestions)
         self.tab_ids = [ti.tab for ti in arranged]
         if not arranged:
@@ -368,33 +356,83 @@ class TripScreen:
                 ],
             ),
         )
-        self._show_add_all_buttons()
 
     def _tab_list(self, tab: TabItems) -> ft.Control:
-        t = self.app.t
         controls: list[ft.Control] = []
         for group in tab.groups:
-            ids = tuple(i.id for i in group.items)
-            header: list[ft.Control] = [
-                ft.Text(t.topic(group.source), size=17, weight=ft.FontWeight.W_600,
-                        color=ft.Colors.PRIMARY, expand=True)
-            ]
-            if self.show_suggestions:
-                add_all = ft.TextButton(
-                    t("ui.add_all"), icon=ft.Icons.DONE_ALL, on_click=self._add_all_handler(ids)
-                )
-                self.add_all_buttons.append((add_all, ids))
-                header.append(add_all)
-            header_control = ft.Container(
-                padding=ft.Padding.only(left=16, right=8, top=12),
-                content=ft.Row(header, height=40),
-            )
-            self.headers[(tab.tab, group.source)] = header_control
-            controls.append(header_control)
+            header = _GroupHeader(self, tab.tab, group)
+            self.headers[(tab.tab, group.source)] = header
+            controls.append(header.control)
             for item in group.items:
                 row = _Row(self, item)
+                row.control.visible = not header.collapsed
                 self.rows[item.id] = row
                 controls.append(row.control)
         list_view = ft.ListView(controls=controls, padding=ft.Padding.only(bottom=88))  # room for +
         self.tab_lists[tab.tab] = list_view
         return list_view
+
+    def _refresh_headers(self, update: bool = False) -> None:
+        for header in self.headers.values():
+            header.refresh(update)
+
+    def toggle_group(self, tab: str, source: str) -> None:
+        """Collapse or expand a topic group."""
+        key = (tab, source)
+        self.state.collapsed ^= {key}
+        header = self.headers[key]
+        header.refresh(update=True)
+        for row in self.rows.values():
+            if (row.item.tab, row.item.source) == key:
+                row.control.visible = not header.collapsed
+                row.control.update()
+
+
+class _GroupHeader:
+    """A topic group's heading: icon, name and a collapse arrow. Struck through
+    once everything on the list in the group is packed."""
+
+    def __init__(self, screen: TripScreen, tab: str, group: Group):
+        self.screen = screen
+        self.key = (tab, group.source)
+        app = screen.app
+        if group.source in app.catalogue.icons:
+            icon: ft.Control = ft.Image(
+                src=option_icon(app.catalogue, group.source), width=22, height=22,
+                color=ft.Colors.PRIMARY, color_blend_mode=ft.BlendMode.SRC_IN,
+            )
+        else:  # a topic the user typed
+            icon = ft.Icon(ft.Icons.LABEL_OUTLINE, size=22, color=ft.Colors.PRIMARY)
+        self.text = ft.Text(app.t.topic(group.source), size=17, weight=ft.FontWeight.W_600,
+                            expand=True)
+        self.arrow = ft.Icon(ft.Icons.KEYBOARD_ARROW_DOWN, size=26,
+                             color=ft.Colors.ON_SURFACE_VARIANT)
+        self.control = ft.Container(
+            content=ft.Row([icon, self.text, self.arrow], spacing=10),
+            padding=ft.Padding.only(left=16, right=16, top=8, bottom=4),
+            height=44,
+            on_click=self.toggle,
+        )
+        self.refresh()
+
+    @property
+    def collapsed(self) -> bool:
+        return self.key in self.screen.state.collapsed
+
+    def toggle(self) -> None:
+        self.screen.toggle_group(*self.key)
+
+    def refresh(self, update: bool = False) -> None:
+        tab, source = self.key
+        items = [i for i in self.screen.items.values() if i.tab == tab and i.source == source]
+        done = complete(items)
+        self.text.color = ft.Colors.ON_SURFACE_VARIANT if done else ft.Colors.PRIMARY
+        self.text.style = ft.TextStyle(
+            decoration=ft.TextDecoration.LINE_THROUGH if done else ft.TextDecoration.NONE,
+            decoration_thickness=2,
+        )
+        self.arrow.icon = (ft.Icons.KEYBOARD_ARROW_RIGHT if self.collapsed
+                           else ft.Icons.KEYBOARD_ARROW_DOWN)
+        if update:
+            self.text.update()
+            self.arrow.update()

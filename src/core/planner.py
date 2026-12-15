@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 
 from core.catalogue import Catalogue
 from core.models import NewItem, State, Trip, TripChoices, TripItem, trip_days
-from core.rules import TripFacts, item_quantity, name_key, suggest
+from core.rules import TripFacts, item_quantity, name_key, pick_source, suggest
 from core.storage import Storage
 
 
@@ -38,7 +38,6 @@ def add_custom_item(
     quantity: int | None = 1,
     emoji: str | None = None,
     notes: str = "",
-    shopping: bool = False,
     remember: bool = True,
 ):
     """Add an item the user typed to a trip (as `to_pack`). With `remember`, it is
@@ -62,7 +61,68 @@ def add_custom_item(
             notes=notes,
         ),
     )
-    return storage.update_item(item.id, shopping=True) if shopping else item
+    return item
+
+
+@dataclass(frozen=True)
+class CatalogueChoice:
+    """What the Add item form fills in when a catalogue item is picked."""
+
+    catalogue_id: str
+    tab: str
+    source: str
+    quantity: int | None
+    emoji: str | None
+    luggage: str = "main"
+    notes: str = ""
+    existing: TripItem | None = None
+    """The trip's own row for this item, if it has one (suggested or on the list)."""
+
+
+def catalogue_choice(storage: Storage, catalogue: Catalogue, trip_id: int,
+                     catalogue_id: str) -> CatalogueChoice:
+    """The item as this trip has it, or as the rules would add it."""
+    existing = next((i for i in storage.items(trip_id) if i.catalogue_id == catalogue_id), None)
+    if existing is not None:
+        return CatalogueChoice(catalogue_id, existing.tab, existing.source, existing.quantity,
+                               existing.emoji, existing.luggage, existing.notes, existing)
+    item = catalogue.by_id[catalogue_id]
+    trip = storage.get_trip(trip_id)
+    selected = storage.trip_choices(trip_id).sources
+    order = catalogue.source_order
+    source = pick_source(item.sources, selected, order) or next(
+        s for s in order if s in item.sources)
+    return CatalogueChoice(catalogue_id, item.tab, source,
+                           item_quantity(item.quantity, trip.days, trip.laundry_days),
+                           item.emoji)
+
+
+def add_catalogue_item(
+    storage: Storage,
+    catalogue: Catalogue,
+    trip_id: int,
+    catalogue_id: str,
+    *,
+    tab: str,
+    source: str,
+    luggage: str = "main",
+    quantity: int | None = None,
+    emoji: str | None = None,
+    notes: str = "",
+) -> TripItem:
+    """Put a catalogue item on the list, with the form's values. If the trip
+    already has it (e.g. as a suggestion), that row is used, so it is never
+    there twice; a packed item stays packed."""
+    fields = dict(tab=tab, source=source, luggage=luggage, quantity=quantity, emoji=emoji,
+                  notes=notes)
+    existing = next((i for i in storage.items(trip_id) if i.catalogue_id == catalogue_id), None)
+    if existing is not None:
+        state = State.TO_PACK if existing.state == State.SUGGESTED else existing.state
+        return storage.update_item(existing.id, state=state, **fields)
+    return storage.add_item(trip_id, NewItem(
+        state=State.TO_PACK, position=catalogue.position(catalogue_id),
+        catalogue_id=catalogue_id, **fields,
+    ))
 
 
 def _key(catalogue_id: str | None, name: str | None) -> tuple[str, str]:

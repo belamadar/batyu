@@ -57,6 +57,13 @@ def show_suggestions_by_default(items: Iterable[TripItem]) -> bool:
     return all(i.state == State.SUGGESTED for i in items)
 
 
+def complete(items: Iterable[TripItem]) -> bool:
+    """Everything on the list is packed (and something is on it). Suggestions
+    don't count: they are not meant to be packed."""
+    on_list = [i for i in items if i.state != State.SUGGESTED]
+    return bool(on_list) and all(i.state == State.PACKED for i in on_list)
+
+
 def progress(items: Iterable[TripItem]) -> tuple[int, int]:
     """(packed, on the list); suggested items do not count."""
     packed = added = 0

@@ -93,7 +93,36 @@ def test_edit_is_all_or_nothing(store, catalogue):
     assert store.trip_choices(trip.id) == TripChoices()
 
 
-def test_custom_item_with_notes_and_shopping(store, catalogue):
+def test_custom_item_with_notes(store, catalogue):
     trip = make_trip(store, catalogue)
-    item = planner.add_custom_item(store, trip.id, "Mug", "misc", notes="blue", shopping=True)
-    assert (item.notes, item.shopping, item.state) == ("blue", True, State.TO_PACK)
+    item = planner.add_custom_item(store, trip.id, "Mug", "misc", notes="blue")
+    assert (item.notes, item.state) == ("blue", State.TO_PACK)
+
+
+def test_adding_a_catalogue_item_uses_the_trips_own_row(store, catalogue):
+    trip = make_trip(store, catalogue, activities=("essentials",))
+    socks = by_id(store, trip.id)["socks"]
+    choice = planner.catalogue_choice(store, catalogue, trip.id, "socks")
+    assert choice.existing == socks and choice.quantity == socks.quantity
+    count = len(store.items(trip.id))
+    added = planner.add_catalogue_item(store, catalogue, trip.id, "socks", tab="clothing",
+                                       source="essentials", quantity=3, notes="wool")
+    assert added.id == socks.id and len(store.items(trip.id)) == count
+    assert (added.state, added.quantity, added.notes) == (State.TO_PACK, 3, "wool")
+    store.set_state(socks.id, State.PACKED)
+    again = planner.add_catalogue_item(store, catalogue, trip.id, "socks", tab="clothing",
+                                       source="essentials", quantity=3)
+    assert again.state == State.PACKED  # stays packed
+
+
+def test_adding_a_catalogue_item_the_trip_lacks(store, catalogue):
+    trip = make_trip(store, catalogue, activities=("essentials",))
+    assert "ski_goggles" not in by_id(store, trip.id)
+    choice = planner.catalogue_choice(store, catalogue, trip.id, "ski_goggles")
+    assert choice.existing is None
+    assert choice.source == "wintersport" and choice.tab == catalogue.by_id["ski_goggles"].tab
+    added = planner.add_catalogue_item(store, catalogue, trip.id, "ski_goggles",
+                                       tab=choice.tab, source=choice.source,
+                                       quantity=choice.quantity, emoji=choice.emoji)
+    assert (added.catalogue_id, added.name, added.state) == ("ski_goggles", None, State.TO_PACK)
+    assert store.custom_items() == []  # catalogue items aren't remembered as custom ones

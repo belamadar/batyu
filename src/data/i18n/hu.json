@@ -340,7 +340,6 @@
   "ui.progress": "{packed}/{added} bepakolva",
   "ui.days_one": "{n} nap",
   "ui.days_other": "{n} nap",
-  "ui.add_all": "Mind",
   "ui.delete": "Törlés",
   "ui.cancel": "Mégse",
   "ui.delete_trip_title": "Törlöd az utat?",
@@ -381,11 +380,12 @@
   "ui.luggage": "Poggyász",
   "ui.emoji": "Emoji",
   "ui.notes": "Megjegyzés",
-  "ui.shopping": "Fel a bevásárlólistára",
   "ui.take_off_list": "Levétel a listáról",
   "ui.delete_item": "Törlés ebből az útból",
   "ui.delete_item_title": "Törlöd a tételt?",
   "ui.delete_item_text": "A(z) „{name}” törlődik ebből az útból.",
   "ui.remember_hint": "A Batyu a későbbi, ugyanilyen témájú utaknál is javasolni fogja ezt a tételt.",
+  "ui.match_suggested": "Javasolt ehhez az úthoz",
+  "ui.match_on_list": "Már a listán van",
   "ui.item_menu": "További lehetőségek"
 }

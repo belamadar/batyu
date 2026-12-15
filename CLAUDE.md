@@ -106,8 +106,9 @@ The 1.x API differs from most examples online. Read the installed source
   preselected on a new trip.
 - **No learning from past trips:** every item on a new trip starts as
   suggested.
-- **Duplicating a trip:** packed items go back to "to pack", and shopping
-  ticks are cleared.
+- **Duplicating a trip:** packed items go back to "to pack".
+- **No shopping list:** the owner cut it. `trip_item.shopping` and `bought`
+  are unused leftovers in the schema; don't build on them.
 - **Custom items:** they are remembered and suggested again on later trips
   with the same topic. Topics the user types are stored with a `custom:`
   prefix.
@@ -131,18 +132,28 @@ The 1.x API differs from most examples online. Read the installed source
   options will join it later. Tapping the row still moves the item forward.
 - **Item details** (milestone 3, not yet confirmed by the owner): opened with
   Edit in the item menu. The form has name, quantity (− and +, down to no number), category,
-  topic, luggage, emoji, notes and "Add to shopping list", and saves with
+  topic, luggage, emoji and notes, and saves with
   Save. It can take the item off the list or delete it from the trip (with a
   confirmation). A catalogue item keeps its translated name until renamed.
   Rows show the luggage (if not main) and the first line of the notes.
-- **Add item:** the + button, defaulting to the open tab and Essentials. The
-  item goes on the list and is remembered for later trips.
+- **Add item:** the + button, defaulting to the open tab and Essentials.
+  Typing the name lists up to 6 matching catalogue items (`core/search.py`,
+  accents ignored). Picking one fills the form (from the trip's own row if
+  it has the item) and saving puts that row on the list, never a second
+  copy. Anything else typed is the user's own item: it goes on the list and
+  is remembered for later trips.
+- **Topic group headings:** the topic's Lucide icon, its name and an arrow;
+  tapping collapses the group (kept per trip in `TripViewState.collapsed`).
+  Once everything on the list in a group is packed, the name is struck
+  through (`listing.complete`; suggestions don't count). There is no "Add
+  all" button.
 - **Editing a trip** re-runs the suggestions: new matches are suggested,
   suggestions that no longer match go, items on the list stay, and catalogue
   quantities follow the new dates unless the user changed them.
 - **Duplicating** opens the copy's edit form, to rename it and set dates.
 - **Look:** large text (item names 19 pt, details 15 pt, headers 17 pt) and a
-  low header. Each item is a card with a thin outline and a lighter
+  low header. Each item is a compact card (48 px minimum, compact density)
+  with a thin outline and a lighter
   background than the list (`App.card_bgcolor` / `App.list_bgcolor`). The light and dark
   themes follow the system, with colours seeded from forest green `#3F6E5A`.
 
@@ -159,7 +170,7 @@ it on a phone. Not in it yet: typing a new custom topic (only existing topics
 can be chosen), and editing a remembered custom item outside a trip.
 
 Later milestones:
-- **4 (polish):** search, filters, a summary/export screen, the shopping list,
+- **4 (polish):** search, filters, a summary/export screen,
   settings (including language), and the 200-item scrolling check.
 - **5 (release):** store listings. Before submitting, check the name on Google
   Play, GitHub, EUIPO and the Irish trademark register, and each store's rules

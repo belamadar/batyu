@@ -340,7 +340,6 @@
   "ui.progress": "{packed} of {added} packed",
   "ui.days_one": "{n} day",
   "ui.days_other": "{n} days",
-  "ui.add_all": "Add all",
   "ui.delete": "Delete",
   "ui.cancel": "Cancel",
   "ui.delete_trip_title": "Delete trip?",
@@ -381,11 +380,12 @@
   "ui.luggage": "Luggage",
   "ui.emoji": "Emoji",
   "ui.notes": "Notes",
-  "ui.shopping": "Add to shopping list",
   "ui.take_off_list": "Take off the list",
   "ui.delete_item": "Delete from this trip",
   "ui.delete_item_title": "Delete item?",
   "ui.delete_item_text": "“{name}” will be deleted from this trip.",
   "ui.remember_hint": "Batyu will also suggest this item on later trips with the same topic.",
+  "ui.match_suggested": "Suggested for this trip",
+  "ui.match_on_list": "Already on the list",
   "ui.item_menu": "More options"
 }

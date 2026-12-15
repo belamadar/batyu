@@ -77,13 +77,25 @@ def test_taking_an_item_off_the_list_can_be_undone(app, trip_id, monkeypatch):
     assert socks.id in screen.rows
 
 
-def test_add_all_puts_a_group_on_the_list(app, trip_id):
+def test_groups_collapse_and_are_struck_through_when_packed(app, trip_id):
     screen = trip.TripScreen(app, trip_id)
-    button, ids = screen.add_all_buttons[0]
-    assert button.visible
-    button.on_click()
-    assert {app.storage.get_item(i).state for i in ids} == {State.TO_PACK}
-    assert not button.visible
+    key = next(iter(screen.headers))
+    header = screen.headers[key]
+    in_group = [r for r in screen.rows.values() if (r.item.tab, r.item.source) == key]
+    header.toggle()
+    assert all(not r.control.visible for r in in_group)
+    assert header.arrow.icon == ft.Icons.KEYBOARD_ARROW_RIGHT
+    assert trip.TripScreen(app, trip_id).headers[key].collapsed  # kept for the trip
+    header.toggle()
+    assert all(r.control.visible for r in in_group)
+
+    first, second = in_group[0], in_group[1]
+    screen.set_states([first.item_id, second.item_id], State.TO_PACK)
+    assert header.text.style.decoration == ft.TextDecoration.NONE
+    screen.set_states([first.item_id], State.PACKED)
+    assert header.text.style.decoration == ft.TextDecoration.NONE  # second still to pack
+    screen.set_states([second.item_id], State.PACKED)
+    assert header.text.style.decoration == ft.TextDecoration.LINE_THROUGH  # suggestions don't count
 
 
 def test_added_suggestions_move_up_in_place(app, trip_id):
@@ -187,11 +199,9 @@ def test_item_details_rename_notes_and_take_off(app, trip_id, routes, monkeypatc
     form.name.value = "Gyapjúzokni"
     form.notes.value = "  kettő pár  "
     form.luggage.value = "carry_on"
-    form.shopping.value = True
     view.appbar.actions[0].on_click()
     saved = app.storage.get_item(socks.id)
-    assert (saved.name, saved.notes, saved.luggage, saved.shopping) == (
-        "Gyapjúzokni", "kettő pár", "carry_on", True)
+    assert (saved.name, saved.notes, saved.luggage) == ("Gyapjúzokni", "kettő pár", "carry_on")
     assert item.item_subtitle(app, saved) == "Kézipoggyász · kettő pár"
 
     view = item.details_view(app, trip_id, socks.id)
@@ -219,6 +229,55 @@ def test_add_item(app, trip_id, routes, monkeypatch):
     assert (added.name, added.tab, added.state) == ("Vitamins", "health", State.TO_PACK)
     assert [c.name for c in app.storage.custom_items()] == ["Vitamins"]  # remembered
     assert app.view_state(trip_id).tab == "health"  # the list opens on its tab
+
+
+def test_add_item_offers_catalogue_matches(app, trip_id, routes, monkeypatch):
+    from ui import item
+
+    captured = {}
+    real_matches = item.CatalogueMatches
+    monkeypatch.setattr(item, "CatalogueMatches",
+                        lambda *a: captured.setdefault("m", real_matches(*a)))
+    view = item.add_view(app, trip_id, "health")
+    matches = captured["m"]
+    form = matches.form
+    form.name.value = "zok"
+    matches.name_changed()
+    assert matches.control.visible
+    first = matches.list.controls[0]
+    assert first.title.value == "Zokni" and "Javasolt" in first.subtitle.value
+    first.on_click()  # pick socks
+    socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
+    assert (form.name.value, form.tab.value, form.quantity) == ("Zokni", "clothing", socks.quantity)
+    assert not matches.control.visible
+    count = len(app.storage.items(trip_id))
+    view.appbar.actions[0].on_click()
+    assert app.storage.get_item(socks.id).state == State.TO_PACK
+    assert len(app.storage.items(trip_id)) == count and app.storage.custom_items() == []
+    assert app.view_state(trip_id).tab == "clothing"
+
+    captured.clear()
+    view = item.add_view(app, trip_id, "misc")
+    matches = captured["m"]
+    matches.form.name.value = "Naptej"
+    matches.name_changed()
+    matches.list.controls[0].on_click()
+    matches.form.name.value = "Naptej 50+"  # renamed after picking: the user's own item
+    matches.name_changed()
+    assert matches.picked is None
+    view.appbar.actions[0].on_click()
+    assert [c.name for c in app.storage.custom_items()] == ["Naptej 50+"]
+
+
+def test_search_catalogue(catalogue):
+    from core.i18n import Translator
+    from core.search import search_catalogue
+
+    hu = Translator("hu")
+    found = search_catalogue(catalogue, hu.item, "zokni")
+    assert found[0].id == "socks" and len(found) <= 6
+    assert search_catalogue(catalogue, hu.item, "furdo")[0].id == "swimwear"  # no accents
+    assert search_catalogue(catalogue, hu.item, "  ") == []
 
 
 def test_edit_trip_form_is_prefilled_and_saves(app, trip_id, routes):

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta
 
 import flet as ft
@@ -22,6 +22,7 @@ class TripViewState:
 
     tab: str | None = None
     show_suggestions: bool | None = None  # None: decide from the items
+    collapsed: set[tuple[str, str]] = field(default_factory=set)  # (tab, topic) groups
 
 
 class App:

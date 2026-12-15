@@ -1,5 +1,5 @@
 from core.catalogue import Catalogue, CatalogueItem
-from core.listing import arrange, progress, show_suggestions_by_default
+from core.listing import arrange, complete, progress, show_suggestions_by_default
 from core.models import State, TripItem
 
 
@@ -73,3 +73,10 @@ def test_suggestions_shown_until_something_is_on_the_list():
     ]
     assert not show_suggestions_by_default(mixed)
     assert progress(mixed) == (1, 2)
+
+
+def test_a_group_is_complete_when_everything_on_the_list_is_packed():
+    assert not complete([make_item(1, "clothing", "essentials")])
+    packed = make_item(2, "clothing", "essentials", State.PACKED)
+    assert complete([packed, make_item(1, "clothing", "essentials")])
+    assert not complete([packed, make_item(3, "clothing", "essentials", State.TO_PACK)])
