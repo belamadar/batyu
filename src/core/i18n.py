@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Iterable
+from datetime import date
 from pathlib import Path
 
 from core.catalogue import DATA_DIR, Catalogue
@@ -42,6 +44,34 @@ class Translator:
         if source.startswith(CUSTOM_TOPIC_PREFIX):
             return source[len(CUSTOM_TOPIC_PREFIX):]
         return self(f"topic.{source}")
+
+    def format(self, key: str, **values) -> str:
+        """The string with {placeholders} filled in."""
+        return self(key).format(**values)
+
+    def count(self, key: str, n: int) -> str:
+        """`<key>_one` for 1, `<key>_other` otherwise, with {n} filled in."""
+        return self.format(f"{key}_one" if n == 1 else f"{key}_other", n=n)
+
+    def date(self, d: date, year: bool = True) -> str:
+        key = "ui.date_format" if year else "ui.date_format_no_year"
+        return self.format(key, d=d.day, mon=self(f"month.{d.month}"), y=d.year)
+
+    def date_range(self, start: date, end: date) -> str:
+        if start == end:
+            return self.date(start)
+        return f"{self.date(start, year=start.year != end.year)} – {self.date(end)}"
+
+
+def pick_language(preferred: Iterable[str], available: Iterable[str] | None = None) -> str:
+    """The first preferred language code (such as "hu" or "hu-HU") that has a
+    translation, or English."""
+    codes = set(available_languages() if available is None else available)
+    for code in preferred:
+        base = code.replace("_", "-").split("-")[0].lower()
+        if base in codes:
+            return base
+    return FALLBACK
 
 
 def required_keys(catalogue: Catalogue) -> set[str]:

@@ -1,0 +1,62 @@
+from core.catalogue import Catalogue, CatalogueItem
+from core.listing import Mode, arrange, default_mode, progress
+from core.models import State, TripItem
+
+
+def make_catalogue():
+    return Catalogue(
+        tabs=("clothing", "hygiene"),
+        activities=("essentials", "beach"),
+        transport=("plane",),
+        weather=(),
+        clothing_sets=(),
+        luggage=("main",),
+        items=(CatalogueItem("x", "clothing", ("essentials",)),),
+    )
+
+
+def make_item(id, tab, source, state=State.SUGGESTED):
+    return TripItem(id, 1, None, f"item{id}", tab, source, None, state, id, "main", None, "",
+                    False, False)
+
+
+def shape(arranged):
+    return [(t.tab, [(g.source, [i.id for i in g.items]) for g in t.groups]) for t in arranged]
+
+
+def test_tabs_and_groups_follow_the_fixed_order():
+    items = [
+        make_item(1, "hygiene", "beach"),
+        make_item(2, "clothing", "custom:Fishing"),
+        make_item(3, "clothing", "plane"),
+        make_item(4, "clothing", "essentials"),
+        make_item(5, "clothing", "plane"),
+    ]
+    assert shape(arrange(items, make_catalogue(), Mode.PLAN)) == [
+        ("clothing", [("essentials", [4]), ("plane", [3, 5]), ("custom:Fishing", [2])]),
+        ("hygiene", [("beach", [1])]),
+    ]
+
+
+def test_pack_mode_hides_suggestions_and_empty_tabs():
+    items = [
+        make_item(1, "hygiene", "beach"),
+        make_item(2, "clothing", "essentials", State.TO_PACK),
+        make_item(3, "clothing", "essentials", State.PACKED),
+        make_item(4, "clothing", "essentials"),
+    ]
+    assert shape(arrange(items, make_catalogue(), Mode.PACK)) == [
+        ("clothing", [("essentials", [2, 3])]),
+    ]
+
+
+def test_default_mode_and_progress():
+    suggested = [make_item(1, "clothing", "essentials")]
+    assert default_mode(suggested) == Mode.PLAN
+    assert progress(suggested) == (0, 0)
+    mixed = suggested + [
+        make_item(2, "clothing", "essentials", State.TO_PACK),
+        make_item(3, "clothing", "essentials", State.PACKED),
+    ]
+    assert default_mode(mixed) == Mode.PACK
+    assert progress(mixed) == (1, 2)

@@ -175,3 +175,10 @@ def test_two_hundred_items(store, catalogue):
     for n in range(200):
         planner.add_custom_item(store, trip.id, f"Item {n}", "misc", remember=False)
     assert len(store.items(trip.id)) >= 200
+
+
+def test_set_states_changes_several_items(store, catalogue):
+    trip = new_trip(store, catalogue)
+    ids = [item(store, trip, "socks").id, item(store, trip, "toothbrush").id]
+    store.set_states(ids, State.TO_PACK)
+    assert {store.get_item(i).state for i in ids} == {State.TO_PACK}

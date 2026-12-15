@@ -149,7 +149,9 @@ class Storage:
     def __init__(self, path: Path | str = ":memory:"):
         self.path = str(path)
         # isolation_level=None: we manage transactions ourselves with _tx().
-        self._db = sqlite3.connect(self.path, isolation_level=None)
+        # One connection, used by one caller at a time; Flet may call from more
+        # than one thread, so allow that.
+        self._db = sqlite3.connect(self.path, isolation_level=None, check_same_thread=False)
         self._db.row_factory = sqlite3.Row
         self._db.execute("PRAGMA foreign_keys = ON")
         self.migrate()
@@ -338,6 +340,14 @@ class Storage:
 
     def set_state(self, item_id: int, state: State) -> TripItem:
         return self.update_item(item_id, state=state)
+
+    def set_states(self, item_ids: list[int], state: State) -> None:
+        """Change the state of several items in one transaction."""
+        with self._tx() as db:
+            db.executemany(
+                "UPDATE trip_item SET state = ? WHERE id = ?",
+                [(str(State(state)), i) for i in item_ids],
+            )
 
     def update_item(self, item_id: int, **fields) -> TripItem:
         unknown = set(fields) - EDITABLE_ITEM_FIELDS

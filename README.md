@@ -68,7 +68,9 @@ throwaway debug key, and nothing is published.
 
 ## Layout
 
-- `src/core/`: catalogue, suggestion rules, models and SQLite storage. No Flet imports.
+- `src/core/`: catalogue, suggestion rules, list arrangement, translations,
+  models and SQLite storage. No Flet imports, so it is all unit-tested.
+- `src/ui/`: the Flet screens. `app.py` routes between them.
 - `src/data/catalogue.json`: the item catalogue. Items have no names; names are in
   `src/data/i18n/<language>.json` (`item.<id>`, `tab.<id>`, `topic.<id>`, ...).
   A new language is one new file; missing keys fall back to English, and

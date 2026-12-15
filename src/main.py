@@ -1,72 +1,45 @@
 import os
-import time
+
+import flet as ft
+
+from core.catalogue import load_catalogue
+from core.i18n import Translator, available_languages, pick_language
+from core.storage import Storage, default_db_path
+from ui.app import App
+
+# Seed colour for the light and dark Material colour schemes.
+SEED_COLOUR = "#3F6E5A"
 
 
-def _since_process_start_ms() -> float | None:
-    """Milliseconds since this process was started (Linux/Android only)."""
+async def _device_languages(page: ft.Page) -> list[str]:
+    """Language codes the device prefers, most preferred first."""
+    codes = []
     try:
-        with open("/proc/self/stat") as f:
-            fields = f.read().rsplit(")", 1)[1].split()
-        start_ticks = int(fields[19])  # field 22 of /proc/<pid>/stat, ticks since boot
-        # /proc/uptime is not readable for Android apps; the clock is.
-        now_s = time.clock_gettime(time.CLOCK_BOOTTIME)
-        return (now_s - start_ticks / os.sysconf("SC_CLK_TCK")) * 1000
-    except (OSError, ValueError, IndexError, AttributeError):
-        return None
+        info = await page.get_device_info()
+        codes = [loc.language_code for loc in (info.locales if info else [])]
+    except Exception:  # not every platform reports locales
+        pass
+    if lang := os.environ.get("LANG"):  # desktop fallback, e.g. hu_HU.UTF-8
+        codes.append(lang.split(".")[0])
+    return codes
 
 
-_AT_IMPORT = _since_process_start_ms()
-_T0 = time.perf_counter()
-
-import flet as ft  # noqa: E402
-
-from core.catalogue import load_catalogue  # noqa: E402
-from core.i18n import Translator  # noqa: E402
-from core.storage import Storage, default_db_path  # noqa: E402
-
-
-def _fmt(ms: float | None) -> str:
-    return "n/a" if ms is None else f"{ms:.0f} ms"
-
-
-def _core_check() -> str:
-    """Temporary milestone 1 check that the data files and SQLite work on the phone."""
-    try:
-        catalogue = load_catalogue()
-        with Storage(default_db_path()) as store:
-            version = store.schema_version
-            trips = len(store.list_trips())
-        hu = Translator("hu")
-        return (
-            f"Catalogue: {len(catalogue.items)} items ({hu.item('socks')}, {hu.item('passport')})\n"
-            f"Database: schema {version}, {trips} trips"
-        )
-    except Exception as e:  # shown on screen while testing
-        return f"Core check failed: {e!r}"
-
-
-def main(page: ft.Page):
+async def main(page: ft.Page):
     page.title = "Batyu"
     page.theme_mode = ft.ThemeMode.SYSTEM
+    page.theme = ft.Theme(color_scheme_seed=SEED_COLOUR)
+    page.dark_theme = ft.Theme(color_scheme_seed=SEED_COLOUR)
     if not page.web and page.platform and page.platform.is_desktop():
         # Phone-sized window when developing with `flet run` on a computer.
         page.window.width, page.window.height = 412, 870
-    at_main = _since_process_start_ms()
-    flet_import_ms = (time.perf_counter() - _T0) * 1000
-    page.add(
-        ft.SafeArea(
-            content=ft.Column(
-                [
-                    ft.Text("Batyu", size=32, weight=ft.FontWeight.BOLD),
-                    ft.Text("Hello from Flet on Android."),
-                    ft.Text(f"Process start to main.py: {_fmt(_AT_IMPORT)}"),
-                    ft.Text(f"Process start to first page: {_fmt(at_main)}"),
-                    ft.Text(f"main.py to first page: {flet_import_ms:.0f} ms"),
-                    ft.Text(_core_check()),
-                ]
-            )
-        )
+
+    storage = Storage(default_db_path())
+    language = storage.get_setting("language") or pick_language(await _device_languages(page))
+    page.locale_configuration = ft.LocaleConfiguration(
+        supported_locales=[ft.Locale(code) for code in available_languages()],
+        current_locale=ft.Locale(language),
     )
+    App(page, storage, load_catalogue(), Translator(language)).start()
 
 
 ft.run(main)
