@@ -3,6 +3,8 @@
 Offline packing list app for Android, written in Python with [Flet](https://flet.dev).
 Work in progress.
 
+[<img src="docs/badge_obtainium.png" alt="Get it on Obtainium" height="48">](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22io.github.belamadar.batyu%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Fbelamadar%2Fbatyu%22%2C%22author%22%3A%22belamadar%22%2C%22name%22%3A%22Batyu%22%2C%22additionalSettings%22%3A%22%7B%5C%22includePrereleases%5C%22%3Atrue%2C%5C%22autoApkFilterByArch%5C%22%3Atrue%7D%22%7D)
+
 Licence: GPL-3.0-or-later.
 
 ## Building
@@ -44,9 +46,15 @@ Python and Dart drop it anyway.
   the next one and run `uv lock`.
 - The version code is the CI run number, so every build installs as an update.
 
-To follow builds on a phone, add `https://github.com/belamadar/batyu` to
-[Obtainium](https://obtainium.imranr.dev/), turn on "Include prereleases" for
-development builds, and set the APK filter to `arm64-v8a`.
+To follow builds on a phone, tap the "Get it on Obtainium" badge at the top on
+the phone. It adds the app to [Obtainium](https://obtainium.imranr.dev/) with
+"Include prereleases" on (so development builds are included) and picks the APK
+that matches the phone's processor. To add it by hand instead, add
+`https://github.com/belamadar/batyu`, turn on "Include prereleases", and set the
+APK filter to `arm64-v8a`.
+
+The badge image is Obtainium's own (`docs/badge_obtainium.png`, trimmed),
+copied from its repository as the Obtainium wiki recommends.
 
 ### Signing key
 
