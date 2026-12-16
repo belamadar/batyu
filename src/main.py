@@ -3,20 +3,12 @@ import os
 import flet as ft
 
 from core.catalogue import load_catalogue
-from core.i18n import Translator, available_languages, pick_language
+from core.i18n import Translator, pick_language
 from core.storage import Storage, default_db_path
 from ui.app import App
 
 # Seed colour for the light and dark Material colour schemes.
 SEED_COLOUR = "#3F6E5A"
-
-# Flutter locale per translation. It decides date picker texts and the first day
-# of the week: British English, unlike US English, starts weeks on Monday.
-FLUTTER_LOCALES = {"en": ft.Locale("en", "GB"), "hu": ft.Locale("hu", "HU")}
-
-
-def flutter_locale(code: str) -> ft.Locale:
-    return FLUTTER_LOCALES.get(code, ft.Locale(code))
 
 
 async def _device_languages(page: ft.Page) -> list[str]:
@@ -34,7 +26,6 @@ async def _device_languages(page: ft.Page) -> list[str]:
 
 async def main(page: ft.Page):
     page.title = "Batyu"
-    page.theme_mode = ft.ThemeMode.SYSTEM
     page.theme = ft.Theme(color_scheme_seed=SEED_COLOUR)
     page.dark_theme = ft.Theme(color_scheme_seed=SEED_COLOUR)
     if not page.web and page.platform and page.platform.is_desktop():
@@ -42,12 +33,9 @@ async def main(page: ft.Page):
         page.window.width, page.window.height = 412, 870
 
     storage = Storage(default_db_path())
-    language = storage.get_setting("language") or pick_language(await _device_languages(page))
-    page.locale_configuration = ft.LocaleConfiguration(
-        supported_locales=[flutter_locale(code) for code in available_languages()],
-        current_locale=flutter_locale(language),
-    )
-    App(page, storage, load_catalogue(), Translator(language)).start()
+    device_languages = await _device_languages(page)
+    language = storage.get_setting("language") or pick_language(device_languages)
+    App(page, storage, load_catalogue(), Translator(language), device_languages).start()
 
 
 ft.run(main)

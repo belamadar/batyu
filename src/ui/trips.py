@@ -32,7 +32,11 @@ def view(app: App) -> ft.View:
     return ft.View(
         route="/",
         padding=0,
-        appbar=ft.AppBar(title=ft.Text("Batyu")),
+        appbar=ft.AppBar(
+            title=ft.Text("Batyu"),
+            actions=[ft.IconButton(ft.Icons.SETTINGS_OUTLINED, tooltip=t("ui.settings"),
+                                   on_click=lambda: app.go("/settings"))],
+        ),
         floating_action_button=ft.FloatingActionButton(
             icon=ft.Icons.ADD, tooltip=t("ui.new_trip"), on_click=lambda: app.go("/new")
         ),

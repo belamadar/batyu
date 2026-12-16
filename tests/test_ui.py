@@ -1,6 +1,7 @@
 """Builds every screen without a running Flet app, and drives the item toggles.
 Catches wrong control arguments, which Flet only reports at run time."""
 
+import json
 from datetime import date
 
 import flet as ft
@@ -55,9 +56,11 @@ def test_trip_screen_states_and_pack_mode(app, trip_id):
     row.advance()  # untick
     assert app.storage.get_item(socks.id).state == State.TO_PACK
 
-    screen.pack_mode.value = True
-    screen._pack_mode_changed(type("E", (), {"control": screen.pack_mode})())
+    screen._mode_changed(type("E", (), {"control": screen.mode, "data": '["pack"]'})())
     assert set(screen.rows) == {socks.id}  # suggestions hidden
+    assert screen.mode.selected == ["pack"]
+    screen._mode_changed(type("E", (), {"control": screen.mode, "data": None})())
+    assert screen.mode.selected == ["plan"] and len(screen.rows) > 1  # back to Plan
 
 
 def test_taking_an_item_off_the_list_can_be_undone(app, trip_id, monkeypatch):
@@ -144,14 +147,55 @@ def test_routes_build_their_view_stacks(app, trip_id):
     socks = next(i for i in app.storage.items(trip_id) if i.catalogue_id == "socks")
     for route, last in [
         ("/new", "/new"),
+        ("/settings", "/settings"),
         (f"/trip/{trip_id}", f"/trip/{trip_id}"),
         (f"/trip/{trip_id}/edit", f"/trip/{trip_id}/edit"),
+        (f"/trip/{trip_id}/summary", f"/trip/{trip_id}/summary"),
         (f"/trip/{trip_id}/add/health", f"/trip/{trip_id}/add/health"),
         (f"/trip/{trip_id}/item/{socks.id}", f"/trip/{trip_id}/item/{socks.id}"),
         (f"/trip/{trip_id}/item/999999", f"/trip/{trip_id}"),  # deleted item
     ]:
         assert app._views_for(route)[-1].route == last, route
     assert app._views_for("/trip/999999") == []  # deleted trip
+
+
+def test_settings_screen(app, trip_id, routes, monkeypatch):
+    from ui import settings
+
+    shown = []
+    monkeypatch.setattr(app, "show_route", lambda: shown.append(app.t.code))
+    screen = settings.SettingsScreen(app)
+    assert screen.language.value == settings.DEVICE and screen.theme.value == "system"
+    screen.language.value = "en"
+    screen._language_changed(type("E", (), {"control": screen.language})())
+    assert app.t.code == "en" and app.storage.get_setting("language") == "en"
+    screen.theme.value = "dark"
+    screen._theme_changed(type("E", (), {"control": screen.theme})())
+    assert app.theme_setting == "dark" and shown == ["en", "en"]
+
+    backup = json.loads(screen.backup_bytes())
+    app.storage.delete_trip(trip_id)
+    confirms = []
+    monkeypatch.setattr(app, "confirm", lambda *args: confirms.append(args))
+    screen.confirm_import(backup)
+    assert "1 trip" in confirms[0][1]
+    snacks = []
+    monkeypatch.setattr(screen, "_snack", snacks.append)
+    confirms[0][3]()  # Restore
+    assert [s.trip.id for s in app.storage.list_trips()] == [trip_id]
+    assert snacks == ["ui.backup_restored"] and routes == ["/"]
+    screen.confirm_import({"not": "a backup"})
+    assert snacks[-1] == "ui.backup_invalid"
+
+
+def test_summary_screen(app, trip_id):
+    from ui import summary
+
+    screen = summary.SummaryScreen(app, trip_id)
+    assert screen.text.value.startswith("Róma\n")
+    assert "A lista még üres." in screen.text.value
+    screen._group_changed(type("E", (), {"data": '["luggage"]'})())
+    assert screen.by_luggage and screen.group.selected == ["luggage"]
 
 
 def test_item_details_saves_changes(app, trip_id, routes):
@@ -306,6 +350,44 @@ def test_trip_screen_keeps_tab_and_pack_mode(app, trip_id, routes):
     assert again.tab == screen.tab_ids[1] and not again.show_suggestions
     again.add_item()
     assert routes[-1] == f"/trip/{trip_id}/add/{screen.tab_ids[1]}"
+
+
+def test_search_finds_items_in_every_tab(app, trip_id):
+    screen = trip.TripScreen(app, trip_id)
+    screen.show_suggestions = False  # search ignores Pack mode
+    screen.open_search()
+    assert screen.searching and not screen.rows
+    screen.search_field.value = "zokni"
+    screen._query_changed(type("E", (), {"control": screen.search_field})())
+    names = [trip.item_label(app, r.item) for r in screen.rows.values()]
+    assert names and all("okni" in n for n in names)
+    row = next(iter(screen.rows.values()))
+    row.advance()  # works on results; nothing jumps
+    assert row.item.state == State.TO_PACK and row.item_id in screen.rows
+    screen.close_search()
+    assert not screen.searching
+    assert set(screen.rows) == {row.item_id}  # back to the Pack list
+
+
+def test_filters_hide_packed_and_other_luggage(app, trip_id):
+    screen = trip.TripScreen(app, trip_id)
+    items = list(screen.items.values())
+    screen.set_states([i.id for i in items[:3]], State.TO_PACK)
+    screen.set_states([items[0].id], State.PACKED)
+    app.storage.update_item(items[1].id, luggage="carry_on")
+    screen = trip.TripScreen(app, trip_id)
+    screen.show_suggestions = False
+    labels = [m.content for m in screen.filter_button.items if m.content]
+    assert "Bepakoltak elrejtése" in labels
+    screen.set_filter(hide_packed=True)
+    assert set(screen.rows) == {items[1].id, items[2].id}
+    assert screen.filter_button.items[0].checked
+    screen.set_filter(luggage="carry_on")
+    assert set(screen.rows) == {items[1].id}
+    screen.set_filter(luggage="personal")
+    assert not screen.rows  # "nothing matches", with the filter still reachable
+    screen.set_filter(hide_packed=False, luggage=None)
+    assert set(screen.rows) == {i.id for i in items[:3]}
 
 
 def test_item_menu_follows_the_state(app, trip_id, routes):

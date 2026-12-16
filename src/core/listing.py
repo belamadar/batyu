@@ -9,8 +9,28 @@ from core.catalogue import Catalogue
 from core.models import State, TripItem
 
 
-def visible(item: TripItem, show_suggestions: bool) -> bool:
-    return show_suggestions or item.state != State.SUGGESTED
+@dataclass(frozen=True)
+class ListFilter:
+    """What the trip list shows. Plan shows suggestions, Pack hides them; the
+    filter menu hides packed items or other luggage."""
+
+    show_suggestions: bool = True
+    hide_packed: bool = False
+    luggage: str | None = None
+
+    @property
+    def active(self) -> bool:
+        """Whether the filter menu hides anything."""
+        return self.hide_packed or self.luggage is not None
+
+
+def visible(item: TripItem, shown: ListFilter | bool) -> bool:
+    f = ListFilter(show_suggestions=shown) if isinstance(shown, bool) else shown
+    if item.state == State.SUGGESTED and not f.show_suggestions:
+        return False
+    if item.state == State.PACKED and f.hide_packed:
+        return False
+    return f.luggage is None or item.luggage == f.luggage
 
 
 @dataclass(frozen=True)
@@ -32,16 +52,16 @@ def _ordered(keys: Iterable[str], fixed: Iterable[str]) -> list[str]:
 
 
 def arrange(
-    items: Iterable[TripItem], catalogue: Catalogue, show_suggestions: bool
+    items: Iterable[TripItem], catalogue: Catalogue, shown: ListFilter | bool
 ) -> list[TabItems]:
     """Visible items by tab (catalogue tab order), then by topic (fixed source
     order, custom topics last). Inside a group, items on the list come before
     suggestions; otherwise they keep their order, so ticking one never moves
     it. Tabs with nothing visible are left out."""
-    shown = [i for i in items if visible(i, show_suggestions)]
+    kept = [i for i in items if visible(i, shown)]
     result = []
-    for tab in _ordered((i.tab for i in shown), catalogue.tabs):
-        in_tab = [i for i in shown if i.tab == tab]
+    for tab in _ordered((i.tab for i in kept), catalogue.tabs):
+        in_tab = [i for i in kept if i.tab == tab]
         groups = tuple(
             Group(source, tuple(sorted((i for i in in_tab if i.source == source),
                                        key=lambda i: i.state == State.SUGGESTED)))

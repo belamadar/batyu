@@ -100,8 +100,8 @@ throwaway debug key, and nothing is published.
 
 ## Layout
 
-- `src/core/`: catalogue, suggestion rules, list arrangement, translations,
-  models and SQLite storage. No Flet imports, so it is all unit-tested.
+- `src/core/`: catalogue, suggestion rules, list arrangement, search, the
+  text summary, translations, models and SQLite storage (with backup). No Flet imports, so it is all unit-tested.
 - `src/ui/`: the Flet screens. `app.py` routes between them.
 - `src/assets/icons/lucide/`: icons from [Lucide](https://lucide.dev) 1.92.0
   (ISC licence, in the same folder); the catalogue's `icons` maps options to them.

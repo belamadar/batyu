@@ -54,9 +54,16 @@ uv run python tools/catalogue_editor/main.py      # catalogue editor (--web for 
   (`planner.py`).
 - `src/ui/` holds the screens. `app.py` routes between them: the trips list
   is always at the bottom of the view stack, then `/new` or `/trip/<id>`,
-  optionally followed by `/edit`, `/add/<tab>` or `/item/<item id>`. Each
-  screen is rebuilt from storage on every route change; what the trip screen
-  must keep (open tab, pack mode) lives in `App.trip_state`.
+  optionally followed by `/edit`, `/summary`, `/add/<tab>` or
+  `/item/<item id>`; `/settings` sits on the trips list. Each screen is
+  rebuilt from storage on every route change; what the trip screen must keep
+  (open tab, Plan or Pack, collapsed groups, filter, search) lives in
+  `App.trip_state`. Language and theme are settings in the database, applied
+  by `App.apply_settings`.
+- Long lists: the trip screen builds every row on each route change (266
+  items take about 50 ms on a PC). Share value objects such as borders and
+  padding between rows (`CARD_SHAPE` etc. in `ui/trip.py`); creating them per
+  row tripled the time.
 - Strings: every UI string is a key in `src/data/i18n/<code>.json` (`ui.*`,
   `month.*`, …). English and Hungarian must both have every key; a test lists
   any that are missing. Plurals use `<key>_one` / `<key>_other` with
@@ -116,7 +123,11 @@ The 1.x API differs from most examples online. Read the installed source
   - Each row shows **+** for a suggestion, an empty box once it's on the list,
     and a ticked box once packed. Tapping moves it forward, and tapping a
     packed item unticks it.
-  - The **Pack mode** switch hides suggestions.
+  - A **Plan | Pack** pill in the top right (icons `EDIT_NOTE` and
+    `LUGGAGE`): Plan shows suggestions, Pack hides them.
+  - Next to the tabs: **search** (every item of the trip, whatever Plan,
+    Pack or the filter show; accents ignored) and a **filter** menu (hide
+    packed items; one luggage type).
   - Long-press takes an item off the list, with an Undo snackbar.
   - In each topic group, items on the list come first and suggestions
     after. Tapping **+** moves the item up to the end of the items on the list;
@@ -130,7 +141,7 @@ The 1.x API differs from most examples online. Read the installed source
 - **Item menu:** a ⋮ button on each row opens a menu (Edit, Add to list or
   Take off the list, Delete from this trip with a confirmation); more
   options will join it later. Tapping the row still moves the item forward.
-- **Item details** (milestone 3, not yet confirmed by the owner): opened with
+- **Item details:** opened with
   Edit in the item menu. The form has name, quantity (− and +, down to no number), category,
   topic, luggage, emoji and notes, and saves with
   Save. It can take the item off the list or delete it from the trip (with a
@@ -164,14 +175,18 @@ suggests 64). Cycling and Pets are activities; Make-up and Period products are
 "Also include" options, so their items are only suggested when chosen. Don't add items copied from another app's list or screenshots,
 including PackKing's; write each one independently.
 
-Milestones 0–2 are done. Milestone 3 (item details, adding your own items,
-editing and duplicating trips) is implemented and waiting for the owner to try
-it on a phone. Not in it yet: typing a new custom topic (only existing topics
-can be chosen), and editing a remembered custom item outside a trip.
+Milestones 0–3 are done. Not in them: typing a new custom topic (only
+existing topics can be chosen), and editing a remembered custom item outside
+a trip.
+
+Milestone 4 (polish) is implemented and waiting for the owner to try it on a
+phone: the Plan | Pack pill, search and filter on the trip screen, Summary and
+export (⋮ menu: the list as text by category or luggage, optionally only what
+is still to pack; Share or Copy), and Settings (gear on the trips list:
+language, theme, save and restore a JSON backup of the whole database). The
+200-item check needs the phone: a trip with every topic has 266 items.
 
 Later milestones:
-- **4 (polish):** search, filters, a summary/export screen,
-  settings (including language), and the 200-item scrolling check.
 - **5 (release):** store listings. Before submitting, check the name on Google
   Play, GitHub, EUIPO and the Irish trademark register, and each store's rules
   on AI-assisted apps. Google Play must be set as paid before the first

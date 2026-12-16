@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 
 from core.catalogue import Catalogue, CatalogueItem
+from core.models import TripItem
 
 
 def fold(text: str) -> str:
@@ -41,3 +42,13 @@ def search_catalogue(
         ranked.append((rank, position, item))
     ranked.sort(key=lambda r: (r[0], r[1]))
     return [item for _, _, item in ranked[:limit]]
+
+
+def search_items(items: Iterable[TripItem], name_of: Callable[[TripItem], str],
+                 query: str) -> list[TripItem]:
+    """A trip's items whose name or notes contain every typed word, in order."""
+    words = fold(query).split()
+    if not words:
+        return []
+    return [item for item in items
+            if all(w in fold(f"{name_of(item)} {item.notes}") for w in words)]
