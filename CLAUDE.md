@@ -175,16 +175,12 @@ suggests 64). Cycling and Pets are activities; Make-up and Period products are
 "Also include" options, so their items are only suggested when chosen. Don't add items copied from another app's list or screenshots,
 including PackKing's; write each one independently.
 
-Milestones 0–3 are done. Not in them: typing a new custom topic (only
-existing topics can be chosen), and editing a remembered custom item outside
-a trip.
-
-Milestone 4 (polish) is implemented and waiting for the owner to try it on a
-phone: the Plan | Pack pill, search and filter on the trip screen, Summary and
-export (⋮ menu: the list as text by category or luggage, optionally only what
-is still to pack; Share or Copy), and Settings (gear on the trips list:
-language, theme, save and restore a JSON backup of the whole database). The
-200-item check needs the phone: a trip with every topic has 266 items.
+Milestones 0–4 are done and confirmed on a phone (a 266-item trip scrolls
+smoothly). Not in them: typing a new custom topic (only existing topics can be
+chosen), and editing a remembered custom item outside a trip. The owner
+doesn't need more from backup and restore; a backup only restores into the
+same schema version. A long trip name is cut off next to the Plan | Pack
+pill; the owner considers that acceptable.
 
 Later milestones:
 - **5 (release):** store listings. Before submitting, check the name on Google
