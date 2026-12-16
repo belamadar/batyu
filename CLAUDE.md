@@ -182,7 +182,22 @@ doesn't need more from backup and restore; a backup only restores into the
 same schema version. A long trip name is cut off next to the Plan | Pack
 pill; the owner considers that acceptable.
 
-Later milestones:
+Milestone 5 (release) has started:
+- Done: the privacy policy (`docs/privacy.md`, `docs/privacy.hu.md`; URL
+  https://github.com/belamadar/batyu/blob/main/docs/privacy.md) and the store
+  texts in `fastlane/metadata/android/{en-US,hu-HU}/`. Keep them true to the
+  app: update the descriptions when features change, and the policy if the
+  app ever stores or sends anything new. Limits: title 30, short
+  description 80, full description 4000, changelog 500 characters.
+  `changelogs/default.txt` is used because CI sets the version code from the
+  run number, which isn't known in advance.
+- The release APK asks for no permissions (checked in dev.18; the only
+  entries are Android's internal `DUMP` for the profile installer and the
+  app's own receiver permission).
+- Still to do: screenshots, a release checklist in the README, then version
+  `2026.12.0` and the tag.
+
+Store notes:
 - **5 (release):** store listings. Before submitting, check the name on Google
   Play, GitHub, EUIPO and the Irish trademark register, and each store's rules
   on AI-assisted apps. Google Play must be set as paid before the first

@@ -1,0 +1,6 @@
+Az első kiadás.
+• Javasolt pakolólista a dátumok, a közlekedés, az időjárás és a programok alapján, több mint 250 tételből.
+• Saját tételek, amelyeket a későbbi utaknál is javasol.
+• Tervezés és Pakolás nézet, keresés, szűrők, összecsukható csoportok.
+• A lista megosztása vagy másolása szövegként.
+• Magyar és angol nyelv, világos és sötét téma, mentés fájlba.

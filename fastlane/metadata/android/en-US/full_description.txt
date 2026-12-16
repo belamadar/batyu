@@ -1,0 +1,25 @@
+Batyu helps you pack without forgetting things. Tell it about your trip and it suggests what to take; you pick what goes on your list, then tick items off as they go into the bag.
+
+<b>Plan your trip</b>
+• Enter the dates, how you travel, the weather you expect and what you will do: beach, hiking, cycling, business, winter sports, travelling with pets and more.
+• Batyu suggests items from a catalogue of more than 250, sorted into Clothing, Hygiene, Health, Documents, Gadgets, Miscellaneous, Food and To-Do.
+• Quantities follow the length of the trip: a week away suggests seven pairs of socks, fewer if you can do laundry on the way.
+
+<b>Make the list yours</b>
+• Tap + to put a suggestion on your list, and tick it once it is packed.
+• Add your own items. Batyu remembers them and suggests them again on later trips with the same topic.
+• Give items a quantity, a luggage type (main luggage, carry-on, personal item), an emoji and notes.
+• Change the dates or plans later: new suggestions appear, and what is already on your list stays.
+• Duplicate a trip to reuse it for the next one.
+
+<b>Pack</b>
+• Switch to Pack to see only your list. A heading is struck through when everything under it is packed.
+• Search the whole trip, hide packed items, or show only what goes in one bag.
+• Share the list as text, or copy it.
+
+<b>Private and offline</b>
+• No internet permission, no accounts, no ads, no tracking. Everything stays on your phone.
+• Optional backup to a file you choose.
+• English and Hungarian, light and dark theme.
+
+Batyu is free software under the GPL 3.0 or later. The source code is at https://github.com/belamadar/batyu

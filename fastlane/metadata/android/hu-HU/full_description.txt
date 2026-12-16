@@ -1,0 +1,25 @@
+A Batyu segít úgy bepakolni, hogy semmi se maradjon otthon. Mondd el, milyen utazásra készülsz, és javasolja, mit vigyél; te választod ki, mi kerüljön a listádra, aztán kipipálod, ami már a táskában van.
+
+<b>Tervezd meg az utat</b>
+• Add meg a dátumokat, hogy mivel utazol, milyen időre számítasz, és mit fogsz csinálni: strand, túrázás, kerékpározás, üzleti út, téli sportok, utazás háziállattal és még sok más.
+• A Batyu több mint 250 tételből álló katalógusból javasol, ezekbe a kategóriákba rendezve: Ruházat, Higiénia, Egészség, Iratok, Kütyük, Egyéb, Élelem és Teendők.
+• A mennyiségek az út hosszához igazodnak: egy hétre hét pár zoknit javasol, kevesebbet, ha útközben moshatsz.
+
+<b>Szabd magadra a listát</b>
+• A + jellel teszed fel a javaslatot a listádra, és kipipálod, ha már bepakoltad.
+• Vegyél fel saját tételeket. A Batyu megjegyzi őket, és a későbbi, ugyanilyen témájú utaknál újra javasolja.
+• Adj meg mennyiséget, csomagtípust (fő poggyász, kézipoggyász, személyes tárgy), emojit és jegyzetet.
+• Később is módosíthatod a dátumokat vagy a terveket: megjelennek az új javaslatok, a listádon lévők pedig maradnak.
+• Egy utat lemásolhatsz, és újra felhasználhatsz a következőhöz.
+
+<b>Pakolás</b>
+• Válts Pakolásra, és csak a listádat látod. Egy csoport címe áthúzva jelenik meg, ha már mindent bepakoltál belőle.
+• Kereshetsz az egész útban, elrejtheted a bepakolt tételeket, vagy csak azt mutathatod, ami egy adott csomagba kerül.
+• A listát szövegként megoszthatod vagy kimásolhatod.
+
+<b>Adatvédelem, internet nélkül</b>
+• Nincs internet-engedély, fiók, hirdetés vagy követés. Minden a telefonodon marad.
+• Ha szeretnéd, biztonsági mentést készíthetsz egy általad választott fájlba.
+• Magyar és angol nyelv, világos és sötét téma.
+
+A Batyu szabad szoftver (GPL 3.0 vagy újabb). A forráskód: https://github.com/belamadar/batyu

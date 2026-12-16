@@ -106,6 +106,11 @@ throwaway debug key, and nothing is published.
 - `src/assets/icons/lucide/`: icons from [Lucide](https://lucide.dev) 1.92.0
   (ISC licence, in the same folder); the catalogue's `icons` maps options to them.
 - `tools/catalogue_editor/`: the desktop catalogue editor. It is not part of the app.
+- `docs/privacy.md` (and `privacy.hu.md`): the privacy policy. Its GitHub page is
+  the policy URL for the stores.
+- `fastlane/metadata/android/<locale>/`: store texts in English and Hungarian
+  (title, short and full description, `changelogs/default.txt`), in the layout
+  that IzzyOnDroid and Play upload tools read.
 - `src/data/catalogue.json`: the item catalogue. Items have no names; names are in
   `src/data/i18n/<language>.json` (`item.<id>`, `tab.<id>`, `topic.<id>`, ...).
   A new language is one new file; missing keys fall back to English, and
